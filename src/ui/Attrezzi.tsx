@@ -6,7 +6,7 @@ import type { LinkState } from '../plugins/hub';
 import { useState, useEffect } from 'react';
 import { installFile } from './Programmi';
 import { Icon } from './icons';
-import { Choices, Delete } from './parts';
+import { Choices, Delete, Version } from './parts';
 
 const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
 const STATE: Record<LinkState, string> = { off: 'Non collegato', connecting: 'Mi collego…', on: 'Collegato', lost: 'Collegamento perso, riprovo…' };
@@ -17,10 +17,10 @@ export function Attrezzi() {
   const busy = s.machine === 'connecting' || s.heart === 'connecting';
   return (
     <main className="page">
-      <header className="top"><h1>Attrezzi</h1></header>
+      <header className="top"><h1>Attrezzi</h1><Version /></header>
       {!hub.available && <aside className="notice"><b>{apple ? 'Su iPad apri l\'app con Bluefy' : native ? 'Questo dispositivo non ha il Bluetooth' : isTv ? 'Su Fire TV serve l\'app Mytraining' : 'Questo browser non usa il Bluetooth'}</b><p>{apple ? <>Safari e gli altri browser per iPad non parlano con il Bluetooth. <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noreferrer">Bluefy</a> invece sì, ed è gratuito: installalo, apri lì questo indirizzo e collega l'attrezzo.</> : native ? 'Non posso collegare attrezzi e orologio.' : isTv ? 'Il browser della TV non parla con il Bluetooth. L\'app per Fire TV sì: si installa con Downloader.' : 'Apri l\'app con Chrome o Edge, su Android o su computer, per collegare attrezzi e orologio.'} Senza collegamento puoi comunque allenarti seguendo l'istruttore.</p></aside>}
       <div className="devices">
-        <section className="device"><header><Icon n={choice.kind} size={34} /><div><h2>{s.machineName ?? 'Il tuo attrezzo'}</h2><p role="status" data-on={s.machine === 'on' || undefined}>{STATE[s.machine]}{s.pluginName && s.machine === 'on' ? ` con ${s.pluginName}` : ''}</p></div></header>
+        <section className="device"><header><Icon n={choice.kind} size={34} /><div><h2>{s.machineName ?? 'Il tuo attrezzo'}</h2><p role="status" data-on={s.machine === 'on' || undefined}>{STATE[s.machine]}{s.pluginName && s.machine === 'on' ? ` come ${KIND_LABEL[choice.kind].toLowerCase()} con ${s.pluginName}` : ''}</p></div></header>
           {s.machine === 'on' ? <><p className="reading">{read || 'In attesa di dati: muoviti un poco.'}</p><button type="button" onClick={() => void hub.disconnectMachine()}>Scollega</button></> : <>
             <Choices label="Che attrezzo è" value={choice.kind} onPick={(kind) => choose({ kind })} options={MACHINE_KINDS.map((k) => ({ id: k, label: KIND_LABEL[k] }))} />
             <p>Accendi l'attrezzo e chiudi le altre app che lo usano. Non serve abbinarlo dalle impostazioni del dispositivo.</p>

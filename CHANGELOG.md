@@ -1,5 +1,12 @@
 # Novità
 
+## 0.1.3 (27 dicembre 2026)
+
+- skandika Ares: l'app ora legge velocità e cadenza della console del 2017, che usa una variante più vecchia dei messaggi. L'allenamento parte con i pedali. Questa console non trasmette i watt.
+- Pedalata sullo schermo più vicina a quella vera. Con le macchine che mandano solo la velocità il ritmo era fisso: ora sale e scende con la velocità. Quando i dati rallentano o si fermano, la scena reagisce prima.
+- Il numero di versione si vede nella pagina iniziale, in Attrezzi e in Profilo. Toccandolo l'app controlla se ce n'è una più recente.
+- Attrezzi mostra come è collegata la macchina (per esempio "come ellittica"). La diagnosi dice ogni quanto arrivano i messaggi.
+
 ## 0.1.2 (27 dicembre 2026)
 
 - Profili di resistenza per ellittica e cyclette, con i nomi della skandika Ares: P2 Steps, P3 Hill, P4 Rolling, P5 Valley, P6 Fat Burn. Durata da 5 a 90 minuti. Sulle macchine regolabili la resistenza cambia da sola a ogni colonna. P1, il manuale, corrisponde al Percorso libero.

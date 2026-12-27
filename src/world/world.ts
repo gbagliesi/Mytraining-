@@ -133,7 +133,7 @@ export class World {
     if (!this.me) return;
     this.adapt(dt); dt = Math.min(dt, 0.1); this.time += dt; air.uTime.value = this.time;
     const ease = 1 - Math.exp(-dt * 2.6);
-    this.speed += (s.speedKmh - this.speed) * ease; this.cadence += (s.cadence - this.cadence) * ease; this.effort += (s.effort - this.effort) * ease;
+    this.speed += (s.speedKmh - this.speed) * ease; this.cadence += (s.cadence - this.cadence) * (1 - Math.exp(-dt * 7)); /* legs show a delay at once */ this.effort += (s.effort - this.effort) * ease;
     if (this.speed < 0.05) this.speed = 0; if (this.cadence < 1) this.cadence = 0;
     this.distance += (this.speed / 3.6) * dt; this.speaking = Math.max(0, this.speaking - dt);
     this.reach += (this.reachGoal - this.reach) * (1 - Math.exp(-dt * 5)); if (this.reachGoal && this.speaking <= 0) this.reachGoal = 0;

@@ -30,8 +30,12 @@ export class RevolutionCounter {
       const rpm = (dRev / dTime) * 60;
       if (rpm < 2500) this.rpm = rpm;
       this.last = { rev, time, at };
-    } else if (at - p.at > 2500) this.rpm = 0; // same event repeated: the crank has stopped
-    return this.rpm;
+      return this.rpm;
+    }
+    // Same event repeated: the next turn is late, so the real rhythm is at most one turn in the time gone by. After 2.5 s it has stopped.
+    const wait = (at - p.at) / 1000;
+    if (wait > 2.5) this.rpm = 0;
+    return Math.min(this.rpm, 60 / Math.max(0.05, wait - 0.3));
   }
 }
 

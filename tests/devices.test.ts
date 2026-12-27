@@ -23,7 +23,7 @@ function iconsoleMachine() {
 function standardMachine(char: number, features: number, reads: Record<number, DataView>, answer: (b: Uint8Array) => number = () => 1, delay = 50) {
   const sent: number[][] = [], subs: Record<number, (d: DataView) => void> = {};
   const gatt: Gatt = { name: 'Macchina', has: async (s, c) => fullUuid(s) === fullUuid(0x1826) && (c === char || c === 0x2ad9), read: async (_, c) => (c === 0x2acc ? bytes(0, 0, 0, 0, features & 255, features >> 8, 0, 0) : reads[c as number]), subscribe: async (_, c, f) => { subs[c as number] = f; }, write: async (_, __, d) => { sent.push([...d]); setTimeout(() => subs[0x2ad9](bytes(0x80, d[0], answer(d))), delay); } };
-  return { gatt, sent, move: () => subs[char]?.(bytes(0, 0, 0xe8, 3)) };
+  return { gatt, sent, say: (...b: number[]) => subs[char]?.(bytes(...b)), move: () => subs[char]?.(bytes(0, 0, 0xe8, 3)) };
 }
 const slopes = { 0x2ad5: bytes(0, 0, 150, 0, 5, 0) }, climb = { ...WORKOUTS[1], id: 'x', blocks: [{ phase: 'salita' as const, seconds: 600, effort: 0.8, incline: 5 }] };
 const engineOn = (hub: DeviceHub, kind: MachineKind, workout: Setup['workout'] = WORKOUTS[1]) => new Engine({ workout, kind, source: 'macchina', sceneName: '' }, quiet, hub, hooks);
@@ -45,6 +45,18 @@ describe('collegamento con le macchine', () => {
     expect(hub.sample()).toMatchObject({ speedKmh: 12.3, cadence: 124, power: 98, kcal: 45, resistance: 6 }); expect(sent.at(-1)![2]).toBe(6);
     await hub.link!.apply({ resistance: 1 }); await later(4000); expect(sent.at(-1)![2]).toBe(24); expect(hub.sample()!.resistance).toBe(24);
     expect(hub.diagnosis!.text).toContain('fff1 < 20 00 01 23'); await hub.disconnectMachine(); const k = sent.length; await later(2000); expect(sent.length).toBe(k);
+  });
+  it('skandika Ares del 2017: con i messaggi copiati dalla macchina vera parte, segue la pedalata e si ferma', async () => {
+    const hx = (t: string) => bytes(...t.split(' ').map((x) => parseInt(x, 16))); let tell = (_: DataView) => {}, n = 0, now = ['20 30 00 38 00 12 00 02 00 00 00 9c', '20 20 01 41 00 12 00 02 00 00 00 96', '20 05 0a 04 48 f2'];
+    const gatt: Gatt = { name: 'HT1704210060', has: async (s) => fullUuid(s) === fullUuid('fff0'), read: async () => bytes(), subscribe: async (_, __, f) => { tell = f; }, write: async (_, __, d) => { if (d[0] === 0x20) tell(hx(now[n++ % 3])); } };
+    const { hub } = hubWith(gatt), p = hub.connectMachine('elliptical'); await later(400); await p; const e = engineOn(hub, 'elliptical'); await ride(e, 4);
+    expect(e.hud.status).toBe('corre'); expect(hub.sample()).toMatchObject({ speedKmh: 14.1, cadence: 76, kcal: 2 }); expect(hub.sample()!.power).toBeUndefined(); expect(hub.sample()!.resistance).toBeUndefined();
+    now = ['20 30 00 00 00 18 00 03 00 00 00 6b', '20 20 00 00 00 18 00 03 00 00 00 5b', '20 30 00 38 00 12 00 02 00 00 00 00']; await ride(e, 2); expect(e.world.cadence).toBe(0); await ride(e, 6); expect(e.hud.status).toBe('attesa'); await hub.disconnectMachine();
+  });
+  it('la pedalata sullo schermo rallenta con quella vera, anche se la macchina manda solo la velocità o smette di trasmettere', async () => {
+    const m = standardMachine(0x2ad2, 0, {}), { hub } = hubWith(m.gatt), p = hub.connectMachine('bike'); await later(500); await p; let kmh = 25; const subs = () => m.say(0, 0, (kmh * 100) & 255, (kmh * 100) >> 8);
+    const e = engineOn(hub, 'bike'); await ride(e, 4, subs); const fast = e.world.cadence; kmh = 8; await ride(e, 1, subs); expect(e.world.cadence).toBeLessThan(fast / 2); expect(e.world.cadence).toBeGreaterThan(5);
+    await ride(e, 2.5); expect(e.world.cadence).toBe(0); expect(e.world.speedKmh).toBe(0);
   });
   it('i tasti + e − cambiano obiettivo, resistenza della macchina e messaggio', async () => {
     const m = standardMachine(0x2ad2, 0x2004, { 0x2ad6: bytes(10, 0, 240, 0, 10, 0) }), { hub } = hubWith(m.gatt), p = hub.connectMachine('bike'); await later(500); await p; const level = () => m.sent.filter((x) => x[0] === 4).at(-1)![1];

@@ -83,6 +83,8 @@ describe('sensors', () => {
     const c = new RevolutionCounter();
     c.push(65535, 65000, 0);
     expect(c.push(1, (65000 + 1365) % 65536, 1300)).toBeCloseTo(90, 0);
+    expect(c.push(1, (65000 + 1365) % 65536, 1900)).toBeCloseTo(90, 0); // a late packet is not a slower rider
+    expect(c.push(1, (65000 + 1365) % 65536, 3300)).toBeLessThan(40);
     expect(c.push(1, (65000 + 1365) % 65536, 4500)).toBe(0);
   });
   it('reads cycling power with crank data', () => {

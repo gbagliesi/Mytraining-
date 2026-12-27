@@ -20,6 +20,10 @@ export interface Hud {
 }
 export interface EngineHooks { gesture(g: import('../coach/coach').Gesture, seconds: number): void; ended(r: SessionRecord): void; snapshot(r: SessionRecord): void }
 
+/** Rhythm to show when a machine sends its speed but never a cadence: it follows the speed, so that slowing down is seen. */
+const CRUISE: Record<MachineKind, number> = { bike: 25, elliptical: 10, rower: 10, treadmill: 10 };
+const rhythm = (kind: MachineKind, speedKmh: number, usual: number) => (kind === 'treadmill' ? speedKmh * 14 : usual * 0.8 * Math.min(1.4, speedKmh / CRUISE[kind]));
+
 const MOVE = (s: Sample | undefined) => !!s && ((s.speedKmh ?? 0) > 0.8 || (s.cadence ?? 0) > 8 || (s.power ?? 0) > 8);
 
 /** Runs one workout: reads the machine, advances the programme, drives the machine, feeds the scene. No React in here. */
@@ -30,7 +34,7 @@ export class Engine {
   get roadM() { return this.setup.source === 'manuale' ? this.road : this.recorder.distanceM; }
   readonly world: WorldState = { speedKmh: 0, cadence: 0, effort: 0.4 };
   private coach: Coach; private sim?: Simulator; private subs = new Set<() => void>();
-  private t = 0; private trim = 0; private drive = 1; private still = 0; private coachClock = 0; private hudClock = 0; private saveClock = 0; private lineLeft = 0; private lastCount = -1; private sent = ''; private sentTo?: object; private retryIn = 0; private road = 0; private started = new Date().toISOString(); private greeted = false; private disposed = false;
+  private t = 0; private trim = 0; private drive = 1; private still = 0; private coachClock = 0; private hudClock = 0; private saveClock = 0; private lineLeft = 0; private lastCount = -1; private sent = ''; private sentTo?: object; private retryIn = 0; private road = 0; private started = new Date().toISOString(); private greeted = false; private cadenced = false; private disposed = false;
 
   constructor(readonly setup: Setup, private profile: Profile, private hub: DeviceHub, private hooks: EngineHooks) {
     this.recorder = new SessionRecorder(setup.kind, profile);
@@ -94,7 +98,7 @@ export class Engine {
     this.retryIn -= dt; if (running) this.send(targets, grade);
     const live = this.recorder.live, w = this.world;
     if (source === 'manuale') { w.cadence = running ? manualCadence : 0; w.speedKmh = running ? { bike: 25, elliptical: 11, rower: 10.5, treadmill: targets.speedKmh ?? th.speedKmh * 0.6 }[kind] * (kind === 'treadmill' ? 1 : 0.6 + 0.5 * at.block.effort * (1 + this.trim * 0.05)) : 0; }
-    else if (paused || !running) { w.speedKmh = 0; w.cadence = 0; } else { w.speedKmh = live.speedKmh; w.cadence = live.cadence || (live.speedKmh > 1 ? (kind === 'treadmill' ? live.speedKmh * 14 : th.cadence * 0.8) : 0); }
+    else if (paused || !running) { w.speedKmh = 0; w.cadence = 0; } else { w.speedKmh = live.speedKmh; this.cadenced ||= (s.cadence ?? 0) > 0; w.cadence = live.cadence || (this.cadenced ? 0 : rhythm(kind, live.speedKmh, th.cadence)); }
     w.effort = Math.min(1.3, live.power ? live.power / th.power : at.block.effort);
     if (source === 'manuale') this.road += (w.speedKmh / 3.6) * dt;
     this.hudClock += dt;

@@ -1,4 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useApp } from '../app/store';
+import { checkUpdate } from '../app/update';
 import { duration, PHASE_LABEL, type Workout } from '../core/workouts';
 import { clock } from './format';
 import { Icon } from './icons';
@@ -40,4 +42,10 @@ export function Dialog({ title, onClose, children, wide }: { title: string; onCl
       <div className="dialog-in"><header><h2>{title}</h2><button type="button" className="icon" aria-label="Chiudi" onClick={onClose}><Icon n="close" /></button></header>{children}</div>
     </dialog>
   );
+}
+
+/** The version in use. Tapping it looks for a newer one. */
+export function Version() {
+  const { say } = useApp();
+  return <button type="button" className="version" title="Cerca aggiornamenti" onClick={() => void checkUpdate().then(say)}>Versione {__VERSION__}</button>;
 }

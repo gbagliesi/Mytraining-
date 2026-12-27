@@ -8,7 +8,7 @@ import { SCENES } from '../world/scenes';
 import { FilmDialog } from './Films';
 import { minutes } from './format';
 import { Icon } from './icons';
-import { Choices, Dialog, Strip } from './parts';
+import { Choices, Dialog, Strip, Version } from './parts';
 
 export function Allenati() {
   const { choice, choose, packs, films, hub: ble, start, go, profile, setProfile } = useApp(), [ask, setAsk] = useState(false), [adding, setAdding] = useState(false);
@@ -17,6 +17,7 @@ export function Allenati() {
   const begin = (source: Source) => { unlockAudio(); setAsk(false); start({ workout: w, kind: choice.kind, source, film, sceneName: film?.title ?? SCENES.find((s) => s.id === choice.scene)!.name }); };
   return (
     <main className="home">
+      <Version />
       <div className="billboard"><h1>{w.title}</h1><p>{w.free ? 'Durata libera' : `${minutes(duration(w))}, livello ${diff.toLowerCase()}`}</p><Strip w={w} tone="chalk" /></div>
       <section className="sheet" aria-label="Prepara l'allenamento">
         <div className="sheet-in">

@@ -3,7 +3,7 @@ import { useApp } from '../app/store';
 import { maxHeartRate, threshold } from '../core/body';
 import type { SessionRecord } from '../core/session';
 import { giveFile, pickFiles } from './format';
-import { Choices, Switch } from './parts';
+import { Choices, Switch, Version } from './parts';
 import { useState } from 'react';
 
 const Num = ({ label, unit, value, lo, hi, set }: { label: string; unit: string; value: number; lo: number; hi: number; set(v: number): void }) => {
@@ -32,7 +32,7 @@ export function Profilo() {
           <Switch on={p.voice} set={(voice) => set({ voice })}>Voce dell'istruttore</Switch><Switch on={p.sound} set={(sound) => set({ sound })}>Segnali prima di ogni blocco</Switch></section>
         <section><h2>I tuoi dati</h2>{native ? <p>Gli allenamenti fatti sulla TV restano sulla TV. Per averli su tablet o telefono, allenati da lì.</p> : <><p>Gli allenamenti sono salvati solo qui. Se cambi dispositivo o cancelli i dati del browser si perdono: salva una copia ogni tanto.</p>
           <div className="pair"><button type="button" disabled={!sessions.length} onClick={() => void giveFile(`mytraining-copia-${new Date().toISOString().slice(0, 10)}.json`, 'application/json', JSON.stringify({ type: 'mytraining.backup', schema: 1, sessions }))}>Salva una copia</button><button type="button" onClick={() => void restore()}>Ripristina una copia</button></div></>}
-          <h3>Versione {__VERSION__}</h3><p className="quiet">Personaggi: ara3d (MIT) e MakeHuman (CC0). Movimenti: mocap.cs.cmu.edu, realizzato con fondi NSF EIA-0196217. Alberi e rocce: ez-tree (MIT). Carattere: Archivo (OFL). <a href="./licenze.txt" target="_blank" rel="noreferrer">Tutte le licenze</a>.</p></section>
+          <h3>Informazioni</h3><p><Version /></p><p className="quiet">Personaggi: ara3d (MIT) e MakeHuman (CC0). Movimenti: mocap.cs.cmu.edu, realizzato con fondi NSF EIA-0196217. Alberi e rocce: ez-tree (MIT). Carattere: Archivo (OFL). <a href="./licenze.txt" target="_blank" rel="noreferrer">Tutte le licenze</a>.</p></section>
       </div>
     </main>
   );

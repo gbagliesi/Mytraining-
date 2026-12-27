@@ -12,6 +12,8 @@ export interface HubState { machine: LinkState; machineName?: string; pluginName
 
 const HR = { service: 0x180d, char: 0x2a37 };
 
+const MOTION = ['speedKmh', 'cadence', 'power'] as const;
+
 /** Owns the Bluetooth connections and merges every source into one sample. */
 export class DeviceHub {
   state: HubState = { machine: 'off', heart: 'off' };
@@ -19,7 +21,8 @@ export class DeviceHub {
   private machine?: BleDevice;
   private heart?: BleDevice;
   private data: Sample = {};
-  private seen = 0;
+  /** When speed, cadence and power last arrived, and how far apart they usually come. */
+  private beat: Partial<Record<(typeof MOTION)[number], { at: number; gap: number }>> = {};
   /** Grows with every new choice of machine: work begun for an earlier one sees it and stops. */
   private turn = 0;
   /** What to do if the machine disconnects now. */
@@ -34,12 +37,17 @@ export class DeviceHub {
   get plugins() { return [...this.installed, ...BUILTIN]; }
   setInstalled(d: MachineDescriptor[]) { this.installed = d.map(pluginFrom); }
 
-  /** Latest merged reading. A machine that goes silent for 4 s counts as stopped, so the world does not run on by itself. */
+  /** Latest merged reading. A value that misses about three deliveries (2 to 4 s) counts as zero, so the world does not run on by itself. */
   sample(): Sample | undefined {
     if (!this.link) return undefined;
-    const now = performance.now(), s: Sample = now - this.seen < 4000 ? { ...this.data } : { ...this.data, speedKmh: 0, cadence: 0, ...(this.data.power !== undefined ? { power: 0 } : {}) };
+    const now = performance.now(), s: Sample = { ...this.data };
+    for (const k of MOTION) { const b = this.beat[k]; if (b && now - b.at > Math.max(2000, Math.min(4000, b.gap * 3))) s[k] = 0; }
     const bpm = this.heartRate(); if (bpm) s.heartRate = bpm; // the watch beats the handlebar sensor
     return s;
+  }
+  private receive(s: Sample) {
+    Object.assign(this.data, s); const now = performance.now();
+    for (const k of MOTION) if (s[k] !== undefined) { const b = this.beat[k], gap = b ? now - b.at : 1300; this.beat[k] = { at: now, gap: b ? Math.max(gap < 4000 ? gap : 0, b.gap * 0.9) : gap }; }
   }
   heartRate() { return this.hr && performance.now() - this.hr.at < 8000 ? this.hr.bpm : undefined; }
 
@@ -72,8 +80,8 @@ export class DeviceHub {
       throw new Error(`L'app non conosce ancora ${device.name}. Tocca Copia diagnosi e inviala: serve per aggiungerlo.`);
     }
     this.diagnosis!.note(`Plugin: ${plugin.name} ${plugin.version}`);
-    this.data = {};
-    const link = await plugin.open(gatt, kind, (s) => { if (turn !== this.turn) return; Object.assign(this.data, s); this.seen = performance.now(); });
+    this.data = {}; this.beat = {};
+    const link = await plugin.open(gatt, kind, (s) => { if (turn !== this.turn) return; this.receive(s); });
     if (dropped || turn !== this.turn) { link.close(); throw new Error(`${device.name} si è scollegato. Riprova.`); }
     this.link = link; this.gone = () => void this.recover(device, kind, usable, turn);
     this.set({ machine: 'on', pluginName: plugin.name });

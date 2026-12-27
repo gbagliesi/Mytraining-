@@ -4,8 +4,8 @@ import { type MachinePlugin, NO_CONTROL } from './api';
 const SERVICE = 'fff0', NOTIFY = 'fff1', WRITE = 'fff2', LEVELS = 24;
 
 export const delightechPlugin: MachinePlugin = {
-  id: 'skandika.ht', name: 'skandika Ares (console HT)', version: '0.1.0', builtin: true,
-  description: 'Per l\'ellittica skandika Ares e le altre macchine che via Bluetooth si chiamano HT seguito da un numero. Da verificare sulla macchina vera.',
+  id: 'skandika.ht', name: 'skandika Ares (console HT)', version: '0.2.0', builtin: true,
+  description: 'Per l\'ellittica skandika Ares e le altre macchine che via Bluetooth si chiamano HT seguito da un numero. Lettura provata su una Ares vera, regolazione della resistenza ancora da confermare.',
   kinds: ['elliptical', 'bike'], filters: [{ namePrefix: 'HT' }, { namePrefix: 'BFCP' }], services: [SERVICE],
   matches: async (g) => DELIGHTECH_NAME.test(g.name) && g.has(SERVICE, NOTIFY),
   async open(g, kind, emit) {

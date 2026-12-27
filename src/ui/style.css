@@ -52,6 +52,8 @@ nav button:hover { color: #fff; }
 /* Home */
 .home { position: absolute; inset: 0 0 0 calc(var(--rail) + var(--sal)); display: grid; grid-template-columns: 1fr calc(430px + var(--sar)); pointer-events: none; }
 .home > * { pointer-events: auto; }
+.top > .version, .version { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--ink-2); background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.home > .version { position: absolute; z-index: 1; left: 16px; top: calc(12px + env(safe-area-inset-top)); color: #fff; background: rgb(0 0 0 / .45); box-shadow: none; }
 .billboard { align-self: end; min-width: 0; padding: 120px var(--pad) calc(28px + var(--sab)); color: #fff; background: linear-gradient(transparent, rgb(8 12 15 / .72)); pointer-events: none; }
 .billboard h1 { font-size: clamp(52px, 7.6vw, 112px); font-stretch: 68%; font-weight: 850; line-height: .9; letter-spacing: -.025em; }
 .billboard p { margin: 12px 0 18px; font-size: 18px; }
