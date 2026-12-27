@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><title>Banco di prova del mondo 3D</title>
+<style>html,body{margin:0;height:100%;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas></canvas>
+<script type="module">
+  import { World } from '/src/world/world.ts';
+  const q = new URLSearchParams(location.search);
+  const w = (window.w = new World(document.querySelector('canvas'), q.get('q') ?? 'alta'));
+  w.setView(q.get('v') ?? 'inseguimento'); w.distance = Number(q.get('d') ?? 0);
+  window.ready = w.load({ scene: q.get('s') ?? 'costa', kind: q.get('k') ?? 'bike', avatar: q.get('a') ?? 'atleta_m', coach: q.get('c') ?? 'giulia' }).then(() => true);
+</script>

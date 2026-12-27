@@ -1,0 +1,80 @@
+import { create } from 'zustand';
+import { checkPack, type LevelPack } from '../core/packs';
+import type { SessionRecord } from '../core/session';
+import { load, save, sessions as db } from '../core/storage';
+import { DEFAULT_PROFILE, MACHINE_KINDS, type MachineKind, type Profile } from '../core/types';
+import { type Workout, WORKOUTS } from '../core/workouts';
+import { type Film, listFilms } from '../film/library';
+import { checkDescriptor, type MachineDescriptor } from '../plugins/descriptor';
+import { native, nativeInfo, nativeReady, nativeTransport } from '../ble/native';
+import { openChooser } from '../ui/Chooser';
+import { DeviceHub, type HubState } from '../plugins/hub';
+import type { SceneId } from '../world/scenes';
+import type { View } from '../world/views';
+import type { Setup } from './engine';
+
+export type Page = 'allenati' | 'programmi' | 'statistiche' | 'attrezzi' | 'profilo';
+interface Choice { kind: MachineKind; workoutId: string; scene: SceneId; filmId?: string; view: View }
+interface State {
+  page: Page; go(p: Page): void;
+  profile: Profile; setProfile(p: Partial<Profile>): void;
+  choice: Choice; choose(c: Partial<Choice>): void;
+  packs: LevelPack[]; plugins: MachineDescriptor[]; install(raw: unknown): string; removePack(id: string): void; removePlugin(id: string): void;
+  sessions: SessionRecord[]; ready: boolean; addSession(r: SessionRecord): Promise<void>; removeSession(id: string): Promise<void>; importSessions(r: SessionRecord[]): Promise<number>;
+  films: Film[]; setFilms(f: Film[]): void;
+  hub: HubState;
+  run?: Setup; start(s: Setup): void; stop(): void;
+  result?: { record: SessionRecord; saved: boolean }; showResult(r?: { record: SessionRecord; saved: boolean }): void;
+  toast?: string; say(t?: string): void;
+}
+
+/** Stored data may come from an older version or a damaged profile: anything invalid falls back to its default. */
+function readProfile(): Profile {
+  const p = { ...DEFAULT_PROFILE, ...load<Partial<Profile>>('profile', {}) }, n = (v: number, lo: number, hi: number, d: number) => (Number.isFinite(v) && v >= lo && v <= hi ? v : d), y = new Date().getFullYear();
+  return { ...p, name: String(p.name).slice(0, 30), weightKg: n(p.weightKg, 30, 250, 72), heightCm: n(p.heightCm, 120, 220, 174), birthYear: n(p.birthYear, y - 100, y - 10, 1980), intensity: n(p.intensity, 1, 10, 4) };
+}
+const valid = <T,>(list: unknown, check: (x: unknown) => T): T[] => (Array.isArray(list) ? list : []).flatMap((x) => { try { return [check(x)]; } catch { return []; } });
+// Installed programme ids carry their pack's name already; strip it so that the same check can run again.
+const stripped = (p: LevelPack) => ({ ...p, workouts: p.workouts.map((w) => ({ ...w, id: w.id.startsWith(`${p.id}/`) ? w.id.slice(p.id.length + 1) : w.id })) });
+
+const FIRST: Choice = { kind: 'bike', workoutId: 'primo-passo', scene: 'costa', view: 'inseguimento' };
+export const useApp = create<State>((set, get) => ({
+  page: 'allenati', go: (page) => set({ page }),
+  profile: readProfile(), setProfile: (p) => { const profile = { ...get().profile, ...p }; save('profile', profile); set({ profile }); },
+  choice: ((c) => ({ ...c, kind: MACHINE_KINDS.includes(c.kind) ? c.kind : 'bike', scene: ['costa', 'alpi', 'studio'].includes(c.scene) ? c.scene : 'costa' }))({ ...FIRST, ...load<Partial<Choice>>('choice', {}) }),
+  choose: (c) => { const choice = { ...get().choice, ...c }; save('choice', choice); set({ choice }); },
+  packs: valid(load('packs', []), (p) => checkPack(stripped(p as LevelPack))), plugins: valid(load('plugins', []), checkDescriptor),
+  install: (raw) => {
+    if ((raw as { type?: string })?.type === 'mytraining.machine') {
+      const d = checkDescriptor(raw), plugins = [...get().plugins.filter((p) => p.id !== d.id), d]; save('plugins', plugins); hub.setInstalled(plugins); set({ plugins }); return `Plugin «${d.name}» installato.`;
+    }
+    const p = checkPack(raw), packs = [...get().packs.filter((q) => q.id !== p.id), p]; save('packs', packs.map(stripped)); set({ packs }); return `Livelli «${p.name}» installati: ${p.workouts.length} programmi.`;
+  },
+  removePack: (id) => { const packs = get().packs.filter((p) => p.id !== id); save('packs', packs.map(stripped)); set({ packs }); },
+  removePlugin: (id) => { const plugins = get().plugins.filter((p) => p.id !== id); save('plugins', plugins); hub.setInstalled(plugins); set({ plugins }); },
+  sessions: [], ready: false,
+  addSession: async (r) => { set({ sessions: [r, ...get().sessions.filter((x) => x.id !== r.id)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)) }); await db.put(r); },
+  removeSession: async (id) => { await db.remove(id); set({ sessions: get().sessions.filter((s) => s.id !== id) }); },
+  importSessions: async (list) => { const have = new Set(get().sessions.map((s) => s.id)), fresh = list.filter((s) => !have.has(s.id)); for (const r of fresh) await db.put(r); set({ sessions: [...get().sessions, ...fresh].sort((a, b) => b.startedAt.localeCompare(a.startedAt)) }); return fresh.length; },
+  films: [], setFilms: (films) => set({ films }),
+  hub: { machine: 'off', heart: 'off' },
+  start: (run) => set({ run, result: undefined }), stop: () => set({ run: undefined }),
+  showResult: (result) => set({ result }),
+  say: (toast) => set({ toast }),
+}));
+
+export const hub = new DeviceHub((s) => { useApp.setState({ hub: s }); if (s.error) useApp.setState({ toast: s.error }); }, native && { ...nativeTransport(native, openChooser), available: () => nativeInfo.bluetooth });
+hub.setInstalled(useApp.getState().plugins);
+
+export const allWorkouts = (packs: LevelPack[]): Workout[] => [...WORKOUTS, ...packs.flatMap((p) => p.workouts)];
+export const totalXp = (s: SessionRecord[]) => s.reduce((n, r) => n + r.xp, 0);
+
+/** Loads history and closes a workout that a crash or a dead battery left open. */
+export async function boot() {
+  void nativeReady.then(() => native && useApp.setState({ hub: { ...hub.state } })); // the page learns whether this device has Bluetooth
+  const open = load<SessionRecord | null>('inCorso', null);
+  if (open?.id && open.seconds >= 60) { save('inCorso', null); try { await db.put(open); useApp.setState({ toast: 'Ho recuperato l\'allenamento interrotto: lo trovi nelle statistiche.' }); } catch { /* storage refused */ } }
+  try { useApp.setState({ sessions: await db.all(), films: await listFilms() }); } catch { useApp.setState({ toast: 'Questo browser non permette di salvare dati: gli allenamenti si perdono alla chiusura.' }); }
+  useApp.setState({ ready: true });
+  void navigator.storage?.persist?.().catch(() => false);
+}

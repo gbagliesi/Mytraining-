@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.github.gbagliesi.mytraining'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'io.github.gbagliesi.mytraining'
+        minSdk 25          // Fire OS 6 and later
+        targetSdk 34
+        versionCode((project.findProperty('versionCode') ?: '1') as int)
+        versionName '1.0.' + (project.findProperty('versionCode') ?: '1')
+    }
+    signingConfigs {
+        // A fixed key kept in the repository, only so that a new APK installs over the old one.
+        // It does not prove who built the APK: download it only from this repository's releases.
+        shared {
+            storeFile file('mytraining-tv.keystore')
+            storePassword 'mytraining'
+            keyAlias 'mytraining'
+            keyPassword 'mytraining'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}

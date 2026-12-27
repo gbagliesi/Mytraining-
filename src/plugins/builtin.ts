@@ -1,0 +1,120 @@
+import type { Gatt } from '../ble/transport';
+import { control, FTMS_CHAR, FTMS_CONTROL, FTMS_FEATURE, FTMS_RANGE, FTMS_SERVICE, parseFeatures, parseFtms } from '../core/ftms';
+import { cyclingPowerParser, parseRunning, speedCadenceParser } from '../core/sensors';
+import type { MachineKind, Sample, Targets } from '../core/types';
+import { MACHINE_KINDS } from '../core/types';
+import { iconsolePlugin } from './iconsole';
+import { type MachineLink, type MachinePlugin, NO_CONTROL } from './api';
+
+interface Range { min: number; max: number; step: number }
+async function range(g: Gatt, c: number, scale: number, signed: boolean): Promise<Range | undefined> {
+  try {
+    const dv = await g.read(FTMS_SERVICE, c);
+    const at = (o: number) => (signed ? dv.getInt16(o, true) : dv.getUint16(o, true)) * scale;
+    const r = { min: at(0), max: at(2), step: Math.abs(at(4)) || scale };
+    return r.max > r.min ? r : undefined;
+  } catch { return undefined; }
+}
+const fit = (v: number, r: Range) => Math.max(r.min, Math.min(r.max, Math.round(v / r.step) * r.step));
+
+class FtmsLink implements MachineLink {
+  capabilities = { ...NO_CONTROL };
+  private ranges: Partial<Record<keyof typeof FTMS_RANGE, Range>> = {};
+  private pending?: { op: number; done: (code: number) => void };
+  private sent = '';
+  private owned = false;
+  constructor(private g: Gatt, readonly kind: MachineKind) {}
+
+  async init() {
+    if (!(await this.g.has(FTMS_SERVICE, FTMS_CONTROL))) return;
+    try {
+      const f = parseFeatures(await this.g.read(FTMS_SERVICE, FTMS_FEATURE));
+      if (f.speed) this.ranges.speed = await range(this.g, FTMS_RANGE.speed, 0.01, false);
+      if (f.incline) this.ranges.incline = await range(this.g, FTMS_RANGE.incline, 0.1, true);
+      if (f.resistance) this.ranges.resistance = await range(this.g, FTMS_RANGE.resistance, 0.1, true);
+      if (f.power) this.ranges.power = await range(this.g, FTMS_RANGE.power, 1, true);
+      await this.g.subscribe(FTMS_SERVICE, FTMS_CONTROL, (dv) => {
+        if (dv.byteLength >= 3 && dv.getUint8(0) === 0x80 && this.pending?.op === dv.getUint8(1)) this.pending.done(dv.getUint8(2));
+      });
+      this.capabilities = {
+        speed: f.speed && !!this.ranges.speed, incline: f.incline && !!this.ranges.incline,
+        resistance: f.resistance && !!this.ranges.resistance, power: f.power && !!this.ranges.power,
+        simulation: f.simulation && this.kind === 'bike',
+      };
+    } catch { this.capabilities = { ...NO_CONTROL }; } // Readable but not controllable: still useful.
+  }
+
+  private async command(data: Uint8Array): Promise<boolean> {
+    const answer = new Promise<number>((res) => {
+      const timer = setTimeout(() => res(0), 1500);
+      this.pending = { op: data[0], done: (c) => { clearTimeout(timer); res(c); } };
+    });
+    try { await this.g.write(FTMS_SERVICE, FTMS_CONTROL, data); } catch { return false; }
+    const code = await answer;
+    if (code === 5) this.owned = false; // control not permitted: ask again next time
+    return code === 1;
+  }
+
+  async apply(t: Targets) {
+    const c = this.capabilities, key = JSON.stringify(t);
+    if (key === this.sent || !Object.values(c).some(Boolean)) return;
+    if (!this.owned) this.owned = await this.command(control.request());
+    if (!this.owned) return;
+    this.sent = key;
+    if (this.kind === 'treadmill') {
+      // The belt speed is never raised by the app: the person sets it on the machine. Only the slope is driven.
+      if (c.incline && t.incline !== undefined) await this.command(control.incline(fit(t.incline, this.ranges.incline!)));
+      return;
+    }
+    if (c.power && t.power !== undefined) { await this.command(control.power(fit(t.power, this.ranges.power!))); return; }
+    if (c.simulation && t.incline !== undefined) { await this.command(control.simulation(t.incline)); return; }
+    if (c.resistance && t.resistance !== undefined) {
+      const r = this.ranges.resistance!;
+      await this.command(control.resistance(fit(r.min + (r.max - r.min) * t.resistance, r)));
+    }
+    if (c.incline && t.incline !== undefined) await this.command(control.incline(fit(t.incline, this.ranges.incline!)));
+  }
+
+  async release() {
+    if (!this.owned) return;
+    this.sent = '';
+    if (this.capabilities.incline) await this.command(control.incline(Math.max(0, this.ranges.incline!.min)));
+    if (this.capabilities.simulation) await this.command(control.simulation(0));
+    this.owned = false;
+  }
+}
+
+const ftms: MachinePlugin = {
+  id: 'standard.ftms', name: 'Fitness Machine (FTMS)', version: '1.0.0', builtin: true,
+  description: 'Lo standard Bluetooth delle macchine cardio. Legge i dati e regola pendenza, resistenza o potenza dove la macchina lo permette.',
+  kinds: MACHINE_KINDS, filters: [{ services: [FTMS_SERVICE] }], services: [FTMS_SERVICE],
+  matches: (g, kind) => g.has(FTMS_SERVICE, FTMS_CHAR[kind]),
+  async open(g, kind, emit) {
+    const link = new FtmsLink(g, kind);
+    await g.subscribe(FTMS_SERVICE, FTMS_CHAR[kind], (dv) => emit(parseFtms(kind, dv)));
+    await link.init();
+    return link;
+  },
+};
+
+/** Sensors that only send data. */
+function readOnly(p: Omit<MachinePlugin, 'builtin' | 'version' | 'matches' | 'open' | 'services' | 'filters'> & { service: number; char: number; parser: () => (dv: DataView) => Sample }): MachinePlugin {
+  const { service, char, parser, ...rest } = p;
+  return {
+    ...rest, version: '1.0.0', builtin: true, services: [service], filters: [{ services: [service] }],
+    matches: (g) => g.has(service, char),
+    async open(g, kind, emit) {
+      const parse = parser();
+      await g.subscribe(service, char, (dv) => emit(parse(dv)));
+      return { kind, capabilities: { ...NO_CONTROL }, apply: async () => {}, release: async () => {} };
+    },
+  };
+}
+
+export const BUILTIN: MachinePlugin[] = [
+  ftms,
+  iconsolePlugin,
+  readOnly({ id: 'standard.potenza', name: 'Misuratore di potenza', description: 'Pedali, guarniture e rulli che trasmettono potenza e cadenza.', kinds: ['bike'], service: 0x1818, char: 0x2a63, parser: cyclingPowerParser }),
+  readOnly({ id: 'standard.cadenza', name: 'Sensore velocità e cadenza', description: 'Un sensore economico rende compatibile anche una cyclette senza Bluetooth.', kinds: ['bike', 'elliptical'], service: 0x1816, char: 0x2a5b, parser: speedCadenceParser }),
+  readOnly({ id: 'standard.passi', name: 'Sensore di corsa', description: 'Contapassi da scarpa e orologi che trasmettono velocità e passi.', kinds: ['treadmill'], service: 0x1814, char: 0x2a53, parser: () => parseRunning }),
+];

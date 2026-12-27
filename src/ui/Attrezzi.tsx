@@ -1,0 +1,40 @@
+import { hub, useApp } from '../app/store';
+import { native } from '../ble/native';
+import { isTv } from '../app/tv';
+import { KIND_LABEL, MACHINE_KINDS } from '../core/types';
+import type { LinkState } from '../plugins/hub';
+import { useState, useEffect } from 'react';
+import { installFile } from './Programmi';
+import { Icon } from './icons';
+import { Choices } from './parts';
+
+const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+const STATE: Record<LinkState, string> = { off: 'Non collegato', connecting: 'Mi collego…', on: 'Collegato', lost: 'Collegamento perso, riprovo…' };
+export function Attrezzi() {
+  const { hub: s, choice, choose, plugins, removePlugin, install, say } = useApp(), [bpm, setBpm] = useState<number>(), [read, setRead] = useState('');
+  useEffect(() => { const t = setInterval(() => { setBpm(hub.heartRate()); const d = hub.sample(); setRead(d ? [d.speedKmh !== undefined && `${d.speedKmh.toFixed(1).replace('.', ',')} km/h`, d.cadence !== undefined && `${Math.round(d.cadence)} di cadenza`, d.power !== undefined && `${Math.round(d.power)} W`].filter(Boolean).join(', ') : ''); }, 1000); return () => clearInterval(t); }, []);
+  const busy = s.machine === 'connecting' || s.heart === 'connecting';
+  return (
+    <main className="page">
+      <header className="top"><h1>Attrezzi</h1></header>
+      {!hub.available && <aside className="notice"><b>{apple ? 'Su iPad apri l\'app con Bluefy' : native ? 'Questo dispositivo non ha il Bluetooth' : isTv ? 'Su Fire TV serve l\'app Mytraining' : 'Questo browser non usa il Bluetooth'}</b><p>{apple ? <>Safari e gli altri browser per iPad non parlano con il Bluetooth. <a href="https://apps.apple.com/app/bluefy-web-ble-browser/id1492822055" target="_blank" rel="noreferrer">Bluefy</a> è gratuito e sì: installalo, apri lì questo indirizzo e collega l'attrezzo.</> : native ? 'Non posso collegare attrezzi e orologio.' : isTv ? 'Il browser della TV non parla con il Bluetooth. L\'app per Fire TV sì: si installa con Downloader.' : 'Apri l\'app con Chrome o Edge, su Android o su computer, per collegare attrezzi e orologio.'} Senza collegamento puoi comunque allenarti seguendo l'istruttore.</p></aside>}
+      <div className="devices">
+        <section className="device"><header><Icon n={choice.kind} size={34} /><div><h2>{s.machineName ?? 'Il tuo attrezzo'}</h2><p role="status" data-on={s.machine === 'on' || undefined}>{STATE[s.machine]}{s.pluginName && s.machine === 'on' ? ` con ${s.pluginName}` : ''}</p></div></header>
+          {s.machine === 'on' ? <><p className="reading">{read || 'In attesa di dati: muoviti un poco.'}</p><button type="button" onClick={() => hub.disconnectMachine()}>Scollega</button></> : <>
+            <Choices label="Che attrezzo è" value={choice.kind} onPick={(kind) => choose({ kind })} options={MACHINE_KINDS.map((k) => ({ id: k, label: KIND_LABEL[k] }))} />
+            <p>Accendi l'attrezzo e chiudi le altre app che lo usano. Non serve abbinarlo dalle impostazioni del dispositivo.</p>
+            <div className="pair"><button type="button" className="main" disabled={!hub.available || busy} onClick={() => void hub.connectMachine(choice.kind)}><Icon n="ble" size={20} />Cerca l'attrezzo</button><button type="button" disabled={!hub.available || busy} onClick={() => void hub.connectMachine(choice.kind, true)}>Mostra tutti i dispositivi</button></div></>}
+        </section>
+        <section className="device"><header><Icon n="watch" size={34} /><div><h2>{s.heartName ?? 'Pixel Watch o fascia'}</h2><p role="status" data-on={s.heart === 'on' || undefined}>{STATE[s.heart]}</p></div></header>
+          {s.heart === 'on' ? <><p className="reading">{bpm ? `${bpm} bpm` : 'In attesa del battito.'}</p><button type="button" onClick={() => hub.disconnectHeart()}>Scollega</button></> : <>
+            <ol><li>Sul Pixel Watch scorri verso il basso e apri le impostazioni rapide.</li><li>Tocca Fitness connesso, poi Connetti.</li><li>Torna qui, tocca Collega il battito e scegli l'orologio.</li></ol>
+            <p>L'orologio trasmette il battito. I passi vengono dalla macchina o da una stima.</p>
+            <button type="button" className="main" disabled={!hub.available || busy} onClick={() => void hub.connectHeart()}><Icon n="heart" size={20} />Collega il battito</button></>}
+        </section>
+      </div>
+      <section><header className="row"><h2>Plugin delle macchine</h2><button type="button" onClick={() => void installFile(install, say)}><Icon n="plus" size={20} />Installa plugin</button></header>
+        <ul className="rows">{[...plugins.map((p) => ({ ...p, builtin: false, description: p.description ?? '' })), ...hub.plugins.filter((p) => p.builtin)].map((p) => <li key={p.id}><Icon n="ble" /><span><b>{p.name}</b>{p.description}</span>{p.builtin ? <small>incluso</small> : <button type="button" className="icon" aria-label={`Rimuovi ${p.name}`} onClick={() => removePlugin(p.id)}><Icon n="bin" /></button>}</li>)}</ul>
+        <p className="quiet">Un plugin è un file JSON che descrive i messaggi di una macchina e non contiene codice. Per scriverne uno parti dall'<a href="./esempi/plugin-cyclette.json" download>esempio per cyclette</a>.</p></section>
+    </main>
+  );
+}

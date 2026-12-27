@@ -1,0 +1,28 @@
+{
+  "type": "mytraining.machine",
+  "schema": 1,
+  "id": "esempio.cyclette",
+  "name": "Cyclette di esempio",
+  "version": "1.0.0",
+  "description": "Modello da copiare per descrivere una cyclette con protocollo proprio. Non corrisponde a una macchina reale.",
+  "kind": "bike",
+  "match": { "namePrefix": "ESEMPIO", "service": "fff0" },
+  "notify": { "service": "fff0", "characteristic": "fff1" },
+  "write": { "service": "fff0", "characteristic": "fff2" },
+  "init": ["f0 a0 01 01 92"],
+  "packets": [
+    {
+      "when": [{ "offset": 0, "equals": 240 }, { "offset": 1, "equals": 178 }],
+      "minLength": 12,
+      "fields": {
+        "speedKmh": { "offset": 4, "type": "u16be", "scale": 0.1 },
+        "cadence": { "offset": 6, "type": "u16be" },
+        "distanceM": { "offset": 8, "type": "u16be", "scale": 100 },
+        "power": { "offset": 10, "type": "u16be", "scale": 0.1 }
+      }
+    }
+  ],
+  "commands": {
+    "resistance": { "bytes": "f0 a6 01 01 {v}", "type": "u8", "min": 1, "max": 24, "checksum": "sum8" }
+  }
+}

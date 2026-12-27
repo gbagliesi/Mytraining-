@@ -1,0 +1,35 @@
+{
+  "type": "mytraining.levels",
+  "schema": 1,
+  "id": "dolomiti",
+  "name": "Verso le Dolomiti",
+  "version": "1.0.0",
+  "description": "Quattro uscite in salita, dalla prima rampa al passo completo.",
+  "workouts": [
+    { "id": "rampa", "title": "Prima rampa", "summary": "Due salite morbide per abituare le gambe.", "difficulty": "base", "blocks": [
+      { "phase": "riscaldamento", "seconds": 240, "effort": 0.5, "cue": "Oggi conosciamo la salita, senza fretta." },
+      { "phase": "salita", "seconds": 180, "effort": 0.74, "incline": 3, "cadence": 0.88 },
+      { "phase": "recupero", "seconds": 120, "effort": 0.5 },
+      { "phase": "salita", "seconds": 240, "effort": 0.76, "incline": 4, "cadence": 0.86, "cue": "Seconda rampa, un po' più lunga." },
+      { "phase": "defaticamento", "seconds": 180, "effort": 0.42 } ] },
+    { "id": "tornanti", "title": "Sei tornanti", "summary": "Strappi brevi e ripidi con recupero in curva.", "difficulty": "intermedio", "blocks": [
+      { "phase": "riscaldamento", "seconds": 300, "effort": 0.52 },
+      { "phase": "salita", "seconds": 90, "effort": 0.95, "incline": 6 }, { "phase": "recupero", "seconds": 60, "effort": 0.55 },
+      { "phase": "salita", "seconds": 90, "effort": 0.95, "incline": 6 }, { "phase": "recupero", "seconds": 60, "effort": 0.55 },
+      { "phase": "salita", "seconds": 90, "effort": 0.97, "incline": 7 }, { "phase": "recupero", "seconds": 60, "effort": 0.55 },
+      { "phase": "salita", "seconds": 90, "effort": 0.97, "incline": 7 }, { "phase": "recupero", "seconds": 60, "effort": 0.55 },
+      { "phase": "salita", "seconds": 90, "effort": 1.0, "incline": 8 }, { "phase": "recupero", "seconds": 60, "effort": 0.55 },
+      { "phase": "salita", "seconds": 90, "effort": 1.02, "incline": 8, "cue": "Ultimo tornante, la strada finisce qui." },
+      { "phase": "defaticamento", "seconds": 240, "effort": 0.42 } ] },
+    { "id": "balcone", "title": "Il balcone", "summary": "Quindici minuti di salita regolare.", "difficulty": "avanzato", "blocks": [
+      { "phase": "riscaldamento", "seconds": 360, "effort": 0.52 },
+      { "phase": "salita", "seconds": 900, "effort": 0.9, "incline": 6, "cadence": 0.86, "cue": "Quindici minuti regolari. Scegli un passo che puoi tenere fino in cima." },
+      { "phase": "defaticamento", "seconds": 300, "effort": 0.42 } ] },
+    { "id": "passo", "title": "Il passo", "summary": "La salita completa: trenta minuti fino al valico.", "difficulty": "elite", "blocks": [
+      { "phase": "riscaldamento", "seconds": 480, "effort": 0.55 },
+      { "phase": "salita", "seconds": 900, "effort": 0.9, "incline": 6, "cadence": 0.86 },
+      { "phase": "salita", "seconds": 600, "effort": 0.94, "incline": 8, "cadence": 0.82, "cue": "Il tratto più duro. Uno scalino alla volta." },
+      { "phase": "salita", "seconds": 300, "effort": 1.02, "incline": 7, "cue": "Ultimi cinque minuti: il valico è lì davanti." },
+      { "phase": "defaticamento", "seconds": 360, "effort": 0.42 } ] }
+  ]
+}

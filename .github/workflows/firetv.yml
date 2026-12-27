@@ -1,0 +1,58 @@
+# Costruisce l'app per Fire TV (android/) e, da main, la pubblica nella release "firetv":
+# https://github.com/gbagliesi/Mytraining-/releases/download/firetv/mytraining-firetv.apk
+name: App Fire TV
+
+on:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/firetv.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/firetv.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firetv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      # la macchina di GitHub ha già l'SDK di Android
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Costruisci l'APK
+        run: |
+          gradle -p android assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
+          cp android/app/build/outputs/apk/release/app-release.apk mytraining-firetv.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mytraining-firetv
+          path: mytraining-firetv.apk
+
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mytraining-firetv
+      - name: Pubblica la release "firetv"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view firetv > /dev/null 2>&1 || gh release create firetv --target "$GITHUB_SHA" --title "Mytraining per Fire TV" --notes "Si installa con l'app Downloader: vedi docs/FIRETV.md."
+          gh release upload firetv mytraining-firetv.apk --clobber
