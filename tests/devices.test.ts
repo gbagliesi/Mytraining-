@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine, type Setup } from '../src/app/engine';
-import { type BleTransport, fullUuid, type Gatt } from '../src/ble/transport';
+import { type BleDevice, type BleTransport, fullUuid, type Gatt } from '../src/ble/transport';
 import { DEFAULT_PROFILE, type MachineKind } from '../src/core/types';
 import { duration, PROFILES, sized, WORKOUTS } from '../src/core/workouts';
 import { checkDescriptor } from '../src/plugins/descriptor';
-import { DeviceHub } from '../src/plugins/hub';
+import { DeviceHub, type Saved } from '../src/plugins/hub';
 
 // Situations found by the review before the first release: each one used to break a workout on a real machine.
 const bytes = (...b: number[]) => new DataView(new Uint8Array(b).buffer), quiet = { ...DEFAULT_PROFILE, voice: false, sound: false }, hooks = { gesture() {}, ended() {}, snapshot() {} };
@@ -106,5 +106,29 @@ describe('collegamento con le macchine', () => {
     expect(() => checkDescriptor(base)).not.toThrow(); expect(() => checkDescriptor({ ...base, write: { service: 'fff0', characteristic: 'fff2' }, init: ['07'] })).toThrow(/pendenza/);
     expect(() => checkDescriptor({ ...base, write: { service: '1826', characteristic: '2ad9' } })).toThrow(/controllo standard/);
     expect(() => checkDescriptor({ ...base, packets: [{ fields: { power: { offset: 0, type: 'constructor' } } }] })).toThrow(/valori ammessi/);
+  });
+});
+
+describe('dispositivi ricordati', () => {
+  const pulse = (o: { hears?: boolean; keeps?: boolean } = {}) => {
+    let tell = (_: DataView) => {}, asked = 0, joined = 0, all: Saved[] = []; const heard: (() => void)[] = [], drops: (() => void)[] = [], memory = { load: () => all, save: (s: Saved[]) => { all = s; } };
+    const gatt: Gatt = { name: 'Pixel Watch', has: async () => true, read: async () => bytes(), write: async () => {}, subscribe: async (_, __, f) => { tell = f; } };
+    const make = (id: string): BleDevice => ({ id, name: 'Pixel Watch', connect: async () => { joined++; return gatt; }, disconnect() {}, onDrop: (f) => { drops.push(f); }, ...(o.hears === false ? {} : { near: (stop: AbortSignal) => new Promise<void>((r, no) => { heard.push(r); stop.addEventListener('abort', no); }) }) });
+    const ble: BleTransport = { available: () => true, request: async () => { asked++; return make('a'); }, ...(o.keeps === false ? {} : { known: async () => [make('nuovo id')] }) };
+    return { open: () => new DeviceHub(() => {}, ble, memory), beat: () => tell(bytes(0, 77)), hear: () => heard.splice(0).forEach((f) => f()), get asked() { return asked; }, get joined() { return joined; } };
+  };
+  it('alla riapertura aspetta l\'orologio e lo collega appena lo sente, senza chiedere', async () => {
+    const w = pulse(), first = w.open(); await first.connectHeart(); expect(first.state.heart).toBe('on');
+    const next = w.open(); void next.awake('bike'); await later(10_000); expect(next.state).toMatchObject({ heart: 'waiting', heartName: 'Pixel Watch', machine: 'off' }); expect(w.joined).toBe(1);
+    w.hear(); await later(10); expect(next.state).toMatchObject({ heart: 'on' }); w.beat(); expect(next.heartRate()).toBe(77); expect(w.asked).toBe(1);
+  });
+  it('smette di aspettare dopo cinque minuti, e non insiste se è stato scollegato apposta', async () => {
+    const w = pulse(), hub = w.open(); await hub.connectHeart(); hub.disconnectHeart(true); void hub.awake('bike'); await later(1000); expect(hub.state).toMatchObject({ heart: 'off', known: { heart: 'Pixel Watch' } });
+    void hub.again('heart'); await later(1000); expect(hub.state.heart).toBe('waiting'); await later(301_000); expect(hub.state.heart).toBe('off');
+    void hub.again('heart'); await later(10); expect(hub.state.heart).toBe('waiting'); hub.disconnectHeart(); w.hear(); await later(10); expect(hub.state.heart).toBe('off'); expect(w.joined).toBe(1);
+  });
+  it('dove il browser dimentica, il pulsante Ricollega vale finché l\'app resta aperta', async () => {
+    const w = pulse({ hears: false, keeps: false }), hub = w.open(); await hub.connectHeart(); hub.disconnectHeart(true); expect(hub.state.known?.heart).toBe('Pixel Watch');
+    await hub.again('heart'); expect(hub.state.heart).toBe('on'); expect(w.asked).toBe(1); const next = w.open(); await next.awake('bike'); expect(next.state.heart).toBe('off'); expect(next.state.known?.heart).toBeUndefined();
   });
 });

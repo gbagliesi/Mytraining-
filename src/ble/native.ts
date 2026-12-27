@@ -32,6 +32,7 @@ export type OpenChooser = (pick: (id: string) => void, cancel: () => void) => Ch
 export function nativeTransport(native: Native, open: OpenChooser): BleTransport {
   return {
     available: () => true,
+    known: async (saved) => saved.map((d) => device(native, { ...d, rssi: 0 })),
     request: (filters, _optional) => new Promise<BleDevice>((ok, no) => {
       const seen = new Map<string, Found & { fits: boolean }>(); let drawn = 0, timer: ReturnType<typeof setTimeout> | undefined, over = false;
       const draw = () => { timer = undefined; drawn = Date.now(); if (!over) chooser.show([...seen.values()].filter((d) => d.fits).sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.rssi - a.rssi)); };

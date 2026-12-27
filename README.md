@@ -4,7 +4,7 @@ App di allenamento per cyclette, tapis roulant, ellittica e vogatore. Si pedala,
 
 ## Stato
 
-Versione 0.1.5. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
+Versione 0.1.6. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
 
 Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da telefono, tablet e TV, uso senza rete, compilazione dell'app per la Stick.
 

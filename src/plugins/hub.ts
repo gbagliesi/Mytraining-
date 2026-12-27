@@ -7,8 +7,15 @@ import type { MachineLink, MachinePlugin } from './api';
 import { BUILTIN } from './builtin';
 import { type MachineDescriptor, pluginFrom } from './descriptor';
 
-export type LinkState = 'off' | 'connecting' | 'on' | 'lost';
-export interface HubState { machine: LinkState; machineName?: string; pluginName?: string; heart: LinkState; heartName?: string; error?: string }
+/** `waiting`: a device used before is expected, and connects by itself as soon as it is heard. */
+export type LinkState = 'off' | 'waiting' | 'connecting' | 'on' | 'lost';
+export interface HubState { machine: LinkState; machineName?: string; pluginName?: string; heart: LinkState; heartName?: string; error?: string; /** Names of the devices that can be used again without choosing them. */ known?: { machine?: string; heart?: string } }
+
+export interface Saved { role: 'machine' | 'heart'; id: string; name: string; kind?: MachineKind }
+export interface Memory { load(): Saved[]; save(s: Saved[]): void }
+type Role = Saved['role'];
+const forgetful = (): Memory => { let all: Saved[] = []; return { load: () => all, save: (s) => { all = s; } }; };
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const HR = { service: 0x180d, char: 0x2a37 };
 
@@ -31,7 +38,7 @@ export class DeviceHub {
   diagnosis?: Diagnosis;
   private hr?: { bpm: number; at: number };
   private installed: MachinePlugin[] = [];
-  constructor(private onState: (s: HubState) => void, private ble: BleTransport = webBluetooth) {}
+  constructor(private onState: (s: HubState) => void, private ble: BleTransport = webBluetooth, private memory: Memory = forgetful()) {}
 
   get available() { return this.ble.available(); }
   get plugins() { return [...this.installed, ...BUILTIN]; }
@@ -57,15 +64,20 @@ export class DeviceHub {
     let device: BleDevice;
     try { device = await this.ble.request(everything ? [] : usable.flatMap((p) => p.filters), [...usable.flatMap((p) => p.services), ...KNOWN_SERVICES.map(([u]) => u)]); }
     catch (e) { this.set({ error: chooserError(e) }); return; }
+    await this.takeMachine(device, kind);
+  }
+  private async takeMachine(device: BleDevice, kind: MachineKind, quiet = false): Promise<boolean> {
+    const usable = this.plugins.filter((p) => p.kinds.includes(kind));
     // The old connection must be fully closed first: it may be the same machine.
     await this.disconnectMachine();
     const turn = this.turn; this.diagnosis = new Diagnosis(device.name, KIND_LABEL[kind]); this.machine = device; this.set({ machine: 'connecting', machineName: device.name, error: undefined });
     device.onDrop(() => { if (this.machine === device) this.gone(); });
-    try { await this.attach(device, kind, usable, turn); }
+    try { await this.attach(device, kind, usable, turn); this.remember('machine', device, kind); return true; }
     catch (e) {
-      if (turn !== this.turn) return;
+      if (turn !== this.turn) return false;
       this.gone = () => {}; device.disconnect(); this.machine = undefined; this.diagnosis?.note(`Errore: ${e instanceof Error ? e.message : e}`);
-      this.set({ machine: 'off', error: e instanceof Error && !(e instanceof DOMException) ? e.message : `Collegamento con ${device.name} non riuscito. Avvicinati e riprova.` });
+      this.set({ machine: 'off', error: quiet ? undefined : e instanceof Error && !(e instanceof DOMException) ? e.message : `Collegamento con ${device.name} non riuscito. Avvicinati e riprova.` });
+      return false;
     }
   }
   private async attach(device: BleDevice, kind: MachineKind, usable: MachinePlugin[], turn: number) {
@@ -95,7 +107,9 @@ export class DeviceHub {
     }
     this.machine = undefined; this.set({ machine: 'off', error: `Collegamento con ${device.name} perso.` });
   }
-  async disconnectMachine() {
+  /** `chosen` when the person asked for it: the machine is then left alone until the app is opened again. */
+  async disconnectMachine(chosen = false) {
+    if (chosen) this.dismissed.add('machine'); this.waits.machine?.abort();
     const d = this.machine, l = this.link; this.turn++; this.gone = () => {}; this.machine = undefined; this.link = undefined; this.data = {};
     this.set({ machine: 'off', machineName: undefined, pluginName: undefined });
     if (l) { await Promise.race([l.release().catch(() => undefined), new Promise((r) => setTimeout(r, 2500))]); l.close(); }
@@ -106,24 +120,76 @@ export class DeviceHub {
   async connectHeart() {
     let device: BleDevice;
     try { device = await this.ble.request([{ services: [HR.service] }], [HR.service]); } catch (e) { this.set({ error: chooserError(e) }); return; }
-    this.disconnectHeart(); this.heart = device;
+    await this.takeHeart(device);
+  }
+  private async takeHeart(device: BleDevice, quiet = false): Promise<boolean> {
+    this.disconnectHeart(); const turn = ++this.beatTurn, stale = () => turn !== this.beatTurn; this.heart = device;
     this.set({ heart: 'connecting', heartName: device.name, error: undefined });
     let retrying = false;
     const listen = async () => {
       const g = await device.connect();
-      await g.subscribe(HR.service, HR.char, (dv) => { if (this.heart !== device) return; const bpm = parseHeartRate(dv); if (bpm) this.hr = { bpm, at: performance.now() }; });
-      if (this.heart !== device) { device.disconnect(); return; }
+      await g.subscribe(HR.service, HR.char, (dv) => { if (stale()) return; const bpm = parseHeartRate(dv); if (bpm) this.hr = { bpm, at: performance.now() }; });
+      if (stale()) { if (this.heart !== device) device.disconnect(); return; }
       this.set({ heart: 'on' });
     };
     device.onDrop(async () => {
-      if (this.heart !== device || retrying || this.state.heart !== 'on') return;
+      if (stale() || retrying || this.state.heart !== 'on') return;
       retrying = true; this.set({ heart: 'lost' });
-      for (const wait of [1, 2, 4, 8, 15, 30, 30, 30, 30, 30, 30]) { await new Promise((r) => setTimeout(r, wait * 1000)); if (this.heart !== device) return; try { await listen(); retrying = false; return; } catch { if (this.heart !== device) return; device.disconnect(); } }
+      for (const wait of [1, 2, 4, 8, 15, 30, 30, 30, 30, 30, 30]) { await new Promise((r) => setTimeout(r, wait * 1000)); if (stale()) return; try { await listen(); retrying = false; return; } catch { if (stale()) return; device.disconnect(); } }
       this.heart = undefined; this.set({ heart: 'off', heartName: undefined, error: 'Battito non più disponibile.' });
     });
-    try { await listen(); } catch { if (this.heart !== device) return; device.disconnect(); this.heart = undefined; this.set({ heart: 'off', heartName: undefined, error: 'Il sensore non ha accettato il collegamento. Se è un orologio, guarda se chiede conferma sul suo schermo, poi riprova.' }); }
+    try { await listen(); if (stale()) return false; this.remember('heart', device); return true; } catch { if (stale()) return false; device.disconnect(); this.heart = undefined; this.set({ heart: 'off', heartName: undefined, error: quiet ? undefined : 'Il sensore non ha accettato il collegamento. Se è un orologio, guarda se chiede conferma sul suo schermo, poi riprova.' }); return false; }
   }
-  disconnectHeart() { const d = this.heart; this.heart = undefined; this.hr = undefined; d?.disconnect(); this.set({ heart: 'off', heartName: undefined }); }
+  /** Devices the person has already chosen, latest first, that can be used without asking again. */
+  private async recall(role: Role, kind?: MachineKind): Promise<BleDevice[]> {
+    const saved = this.memory.load().filter((s) => s.role === role && s.kind === kind), here = [...this.held, ...(await this.ble.known?.(saved).catch(() => []) ?? [])], out: BleDevice[] = [];
+    // A browser may give a device a new id: its name will do, when only one has it.
+    for (const s of saved) { const same = here.filter((d) => d.name === s.name), d = here.find((x) => x.id === s.id) ?? (new Set(same.map((x) => x.id)).size === 1 ? same[0] : undefined); if (d && !out.includes(d)) out.push(d); }
+    return out;
+  }
+  private remember(role: Role, d: BleDevice, kind?: MachineKind) {
+    this.held = [d, ...this.held.filter((x) => x.id !== d.id)]; this.dismissed.delete(role);
+    this.memory.save([{ role, id: d.id, name: d.name, kind }, ...this.memory.load().filter((s) => !(s.role === role && s.kind === kind && (s.id === d.id || s.name === d.name)))].slice(0, 12));
+    this.set({ known: { ...this.state.known, [role]: d.name } });
+  }
+  private held: BleDevice[] = []; private waits: Partial<Record<Role, AbortController>> = {}; private dismissed = new Set<Role>(); private beatTurn = 0;
+
+  /** Called when the app opens, comes back into view or changes machine: whatever was used before connects by itself. */
+  async awake(kind: MachineKind) { await Promise.all([this.expect('machine', kind), this.expect('heart')]); }
+  private async expect(role: Role, kind?: MachineKind, asked = false) {
+    const free = () => this.state[role] === 'off' || this.state[role] === 'waiting';
+    if (!free()) return;
+    this.waits[role]?.abort(); const wait = (this.waits[role] = new AbortController()), over = () => wait.signal.aborted;
+    const all = await this.recall(role, kind); if (over() || !free()) return;
+    this.set({ known: { ...this.state.known, [role]: all[0]?.name } });
+    // A browser that forgets devices when the page closes still holds the ones of this session, but cannot hear them: the person asks with a button.
+    if (!all.length || (!asked && (this.dismissed.has(role) || !this.ble.known))) { this.set({ [role]: 'off' }); return; }
+    const until = Date.now() + 300_000, hears = all.every((d) => d.near), name = role === 'machine' ? 'machineName' : 'heartName';
+    for (let i = 0; i < (hears ? 20 : 4) && Date.now() < until; i++) {
+      this.set({ [role]: 'waiting', [name]: all[0].name });
+      if (i) await pause(hears ? 3000 : 20_000); if (over()) return;
+      let d: BleDevice | undefined = all[i % all.length];
+      if (hears) {
+        const stop = new AbortController(), end = () => stop.abort(), timer = setTimeout(end, until - Date.now()); wait.signal.addEventListener('abort', end, { once: true });
+        d = await Promise.any(all.map((x) => x.near!(stop.signal).then(() => x))).catch(() => undefined); clearTimeout(timer); end();
+        if (!d && !over()) break;
+      }
+      if (over() || !d) return;
+      this.waits[role] = undefined; // connecting closes what was there before, and must not count as giving up
+      if (await (role === 'machine' ? this.takeMachine(d, kind!, true) : this.takeHeart(d, true))) return;
+      if (this.state[role] !== 'off' || this.waits[role]) return;
+      this.waits[role] = wait;
+    }
+    if (!over()) this.set({ [role]: 'off', [name]: undefined });
+  }
+  /** Uses again a device chosen before, at the person's request. */
+  async again(role: Role, kind?: MachineKind) {
+    this.dismissed.delete(role); const d = (await this.recall(role, role === 'machine' ? kind : undefined))[0]; if (!d) return;
+    if (d.near) await this.expect(role, role === 'machine' ? kind : undefined, true); else if (role === 'machine') await this.takeMachine(d, kind!); else await this.takeHeart(d);
+  }
+
+  /** `chosen`: see `disconnectMachine`. */
+  disconnectHeart(chosen = false) { if (chosen) this.dismissed.add('heart'); this.waits.heart?.abort(); this.beatTurn++; const d = this.heart; this.heart = undefined; this.hr = undefined; d?.disconnect(); this.set({ heart: 'off', heartName: undefined }); }
 
   private set(p: Partial<HubState>) { this.state = { ...this.state, ...p }; this.onState(this.state); }
 }

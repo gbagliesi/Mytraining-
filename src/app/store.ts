@@ -8,7 +8,7 @@ import { type Film, listFilms } from '../film/library';
 import { checkDescriptor, type MachineDescriptor } from '../plugins/descriptor';
 import { native, nativeInfo, nativeReady, nativeTransport } from '../ble/native';
 import { openChooser } from '../ui/Chooser';
-import { DeviceHub, type HubState } from '../plugins/hub';
+import { DeviceHub, type HubState, type Saved } from '../plugins/hub';
 import type { SceneId } from '../world/scenes';
 import type { View } from '../world/views';
 import type { Setup } from './engine';
@@ -63,7 +63,7 @@ export const useApp = create<State>((set, get) => ({
   say: (toast) => set({ toast }),
 }));
 
-export const hub = new DeviceHub((s) => { useApp.setState({ hub: s }); if (s.error) useApp.setState({ toast: s.error }); else if (s.machine === 'connecting') useApp.setState({ toast: undefined }); }, native && { ...nativeTransport(native, openChooser), available: () => nativeInfo.bluetooth });
+export const hub = new DeviceHub((s) => { useApp.setState({ hub: s }); if (s.error) useApp.setState({ toast: s.error }); else if (s.machine === 'connecting') useApp.setState({ toast: undefined }); }, native && { ...nativeTransport(native, openChooser), available: () => nativeInfo.bluetooth }, { load: () => load<Saved[]>('dispositivi', []), save: (s) => save('dispositivi', s) });
 hub.setInstalled(useApp.getState().plugins);
 
 export const allWorkouts = (packs: LevelPack[]): Workout[] => [...WORKOUTS, ...PROFILES, ...packs.flatMap((p) => p.workouts)];
@@ -81,7 +81,10 @@ async function recover() {
 }
 /** Loads history and closes a workout that a crash or a dead battery left open. */
 export async function boot() {
-  void nativeReady.then(() => native && useApp.setState({ hub: { ...hub.state } })); // the page learns whether this device has Bluetooth
+  const awake = () => { if (hub.available && !document.hidden) void hub.awake(useApp.getState().choice.kind); };
+  void nativeReady.then(() => { if (native) useApp.setState({ hub: { ...hub.state } }); awake(); }); // the page learns whether this device has Bluetooth
+  document.addEventListener('visibilitychange', awake);
+  useApp.subscribe((s, old) => { if (s.choice.kind !== old.choice.kind && !s.run) awake(); });
   await recover();
   try { useApp.setState({ sessions: await db.all(), films: await listFilms() }); } catch { useApp.setState({ toast: 'Questo browser non permette di salvare dati: gli allenamenti si perdono alla chiusura.' }); }
   useApp.setState({ ready: true });

@@ -35,7 +35,7 @@ export function Allenati() {
           {w.profile && <label className="slider">Durata del profilo <output>{choice.minutes} min</output><input type="range" min="5" max="90" step="5" value={choice.minutes} onChange={(e) => choose({ minutes: Number(e.target.value) })} /></label>}
           <label className="slider">Intensità personale <output>{profile.intensity} su 10</output><input type="range" min="1" max="10" value={profile.intensity} onChange={(e) => setProfile({ intensity: Number(e.target.value) })} /></label>
         </div>
-        <footer><p className="link-state">{linked ? <><i className="ok" />{ble.machineName}</> : <><i />Nessun attrezzo collegato</>}{ble.heart === 'on' && <><i className="ok" />Battito</>}</p>
+        <footer><p className="link-state">{linked ? <><i className="ok" />{ble.machineName}</> : <><i />{ble.machine === 'waiting' ? `Aspetto ${ble.machineName}` : 'Nessun attrezzo collegato'}</>}{ble.heart === 'on' ? <span><i className="ok" />Battito</span> : ble.heart === 'waiting' && <span><i />Aspetto il battito</span>}</p>
           <button type="button" className="go" data-first onClick={() => (linked ? begin('macchina') : setAsk(true))}><Icon n="play" solid />Inizia</button></footer>
       </section>
       {ask && <Dialog title="Come vuoi allenarti?" onClose={() => setAsk(false)}>

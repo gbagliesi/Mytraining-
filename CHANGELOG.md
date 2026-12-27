@@ -1,5 +1,10 @@
 # Novità
 
+## 0.1.6 (27 dicembre 2026)
+
+- Orologio e attrezzo ricordati. Finché l'app resta aperta basta il pulsante Ricollega. Attivando una volta un'impostazione di Chrome (spiegata in Attrezzi), l'app li aspetta anche dopo la chiusura e li collega da sola quando li sente. Sulla Fire TV non serve l'impostazione.
+- Ogni tipo di macchina ha la sua: cambiando da Cyclette a Ellittica l'app aspetta quella usata l'ultima volta.
+
 ## 0.1.5 (27 dicembre 2026)
 
 - Al posto di "Cadenza, rpm" si legge "Pedalate/min" ("Passi/min" sull'ellittica e sul tapis roulant, "Colpi/min" al vogatore). Accanto al conteggio complessivo c'è scritto "totali".

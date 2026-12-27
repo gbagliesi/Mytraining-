@@ -20,13 +20,20 @@ export interface BleDevice {
   connect(): Promise<Gatt>;
   disconnect(): void;
   onDrop(cb: () => void): void;
+  /** Resolves when the device is heard nearby. Missing where the app cannot listen: then the only way to know is to try. */
+  near?(stop: AbortSignal): Promise<void>;
 }
 export interface DeviceFilter { services?: Uuid[]; namePrefix?: string }
 export interface BleTransport {
   available(): boolean;
   /** An empty filter list shows every device nearby. */
   request(filters: DeviceFilter[], optionalServices: Uuid[]): Promise<BleDevice>;
+  /** Devices chosen in the past that can be used again without asking. Missing where the browser forgets them. */
+  known?(saved: { id: string; name: string }[]): Promise<BleDevice[]>;
 }
+
+/** Whether this browser keeps the devices the person has already chosen. */
+export function remembers() { return typeof navigator !== 'undefined' && !!navigator.bluetooth && 'getDevices' in navigator.bluetooth; }
 
 export const webBluetooth: BleTransport = {
   available: () => typeof navigator !== 'undefined' && !!navigator.bluetooth,
@@ -37,6 +44,8 @@ export const webBluetooth: BleTransport = {
     } as RequestDeviceOptions);
     return wrap(device);
   },
+  // Chrome has this behind a setting (chrome://flags/#enable-web-bluetooth-new-permissions-backend) as of December 2026.
+  ...(remembers() ? { known: async () => (await navigator.bluetooth.getDevices()).map(wrap) } : {}),
 };
 
 function wrap(device: BluetoothDevice): BleDevice {
@@ -71,5 +80,10 @@ function wrap(device: BluetoothDevice): BleDevice {
     },
     disconnect: () => device.gatt?.disconnect(),
     onDrop: (cb) => device.addEventListener('gattserverdisconnected', cb),
+    ...('watchAdvertisements' in device ? { near: (stop: AbortSignal) => new Promise<void>((ok, no) => {
+      const heard = () => ok(); device.addEventListener('advertisementreceived', heard, { once: true });
+      stop.addEventListener('abort', () => { device.removeEventListener('advertisementreceived', heard); no(new DOMException('interrotto', 'AbortError')); }, { once: true });
+      device.watchAdvertisements({ signal: stop }).catch(no);
+    }) } : {}),
   };
 }
