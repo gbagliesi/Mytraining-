@@ -208,6 +208,9 @@ export class World {
     if (c.rig?.pose) this.reachGoal = g === 'talk' ? 0 : 1; else if (this.speed < 1) c.human.play(g);
   }
   /** Back to the start of the route. */
+  /** Drawn once per scenario. The studio has no road. */
+  get tour() { return this.route && (this.tours.get(this.route) ?? this.tours.set(this.route, this.route.tour()).get(this.route)); }
+  private tours = new WeakMap<Route, ReturnType<Route['tour']>>();
   restart() { this.distance = 0; this.snap = true; if (this.veg && this.me) { this.place(0); this.veg.update(this.camera.position, 20); } }
   setView(v: View) { this.view = v; this.orbit.yaw = this.orbit.pitch = 0; }
   get stats() { return { tier: this.tier, ratio: this.ratio, calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles }; }

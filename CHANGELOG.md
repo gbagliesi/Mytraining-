@@ -1,5 +1,9 @@
 # Novità
 
+## 0.1.4 (27 dicembre 2026)
+
+- Mappa del percorso durante l'allenamento: il giro visto dall'alto, la parte già fatta, il punto in cui sei, il numero del giro e i chilometri. Toccandola si ingrandisce e mostra anche le salite. Con le riprese reali c'è il profilo delle altezze.
+
 ## 0.1.3 (27 dicembre 2026)
 
 - skandika Ares: l'app ora legge velocità e cadenza della console del 2017, che usa una variante più vecchia dei messaggi. L'allenamento parte con i pedali. Questa console non trasmette i watt.

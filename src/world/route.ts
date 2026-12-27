@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { OutdoorDef } from './scenes';
+import type { Tour } from '../core/tour';
 import { fbm, mix, smooth } from './noise';
 
 const N = 4096;
@@ -25,6 +26,11 @@ export class Route {
     out.set(x - ((z2 - z) / l) * side, 0, z + ((x2 - x) / l) * side);
     out.y = this.onWater ? 0 : this.def.roadHeight(a) + 0.045;
     return out;
+  }
+  /** The whole circuit for the map: seen from above, and its heights. */
+  tour(steps = 160): Tour {
+    const p = Array.from({ length: steps + 1 }, (_, i) => this.at((i / steps) * this.length - (i === steps ? 1e-6 : 0)));
+    return { metres: this.length, loop: true, plan: p.map(({ x, z }) => ({ x, z })), profile: this.onWater ? [] : p.map(({ y }, i) => ({ d: (i / steps) * this.length, e: y })) };
   }
   heading(s: number) { const a = this.at(s - 0.6), b = this.at(s + 0.6); return Math.atan2(b.x - a.x, b.z - a.z); }
   pitch(s: number) { const a = this.at(s - 1.5), b = this.at(s + 1.5); return Math.atan2(b.y - a.y, Math.hypot(b.x - a.x, b.z - a.z)); }

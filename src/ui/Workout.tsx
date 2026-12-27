@@ -4,6 +4,7 @@ import { hub, keepDraft, useApp } from '../app/store';
 import { native } from '../ble/native';
 import { ZONES } from '../core/body';
 import { CADENCE_UNIT, COUNT_LABEL } from '../core/types';
+import type { Tour } from '../core/tour';
 import { PHASE_LABEL } from '../core/workouts';
 import { type FilmPlayer, openFilm } from '../film/player';
 import { VIEWS } from '../world/views';
@@ -11,6 +12,7 @@ import { clock, km, num } from './format';
 import { Icon } from './icons';
 import { Dialog, Strip } from './parts';
 import { stage } from './Stage';
+import { TourMap } from './TourMap';
 
 export function Workout({ setup }: { setup: Setup }) {
   const { profile, stop, showResult, addSession, say, choice, choose, hub: ble } = useApp(), film = setup.film, [quit, setQuit] = useState(false), [trouble, setTrouble] = useState(''), [tap, setTap] = useState<() => void>(), host = useRef<HTMLDivElement>(null), player = useRef<FilmPlayer>(undefined);
@@ -42,6 +44,8 @@ export function Workout({ setup }: { setup: Setup }) {
     return () => { dead = true; player.current?.dispose(); player.current = undefined; };
   }, [film]);
 
+  const filmTour = useMemo<Tour | undefined>(() => film?.tracked ? { metres: film.track.metres, loop: false, profile: thin(film.track.points) } : undefined, [film]);
+  const tour = film ? filmTour : stage.world?.tour, reached = engine.roadM;
   const free = setup.workout.free, k = setup.kind, T = h.targets, L = h.live, manual = setup.source === 'manuale', zone = ZONES.find((z) => z.n === h.zone);
   const goal = free ? undefined : T.power ? { v: `${T.power}`, u: 'W' } : T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : T.cadence ? { v: `${T.cadence}`, u: CADENCE_UNIT[k] } : undefined;
   const hint = setup.source === 'macchina' && T.power && !hub.link?.capabilities.resistance && !hub.link?.capabilities.power ? 'Regola la resistenza a mano fino a raggiungere i watt.' : k === 'treadmill' && goal && setup.source === 'macchina' ? 'La velocità del nastro la cambi tu, dalla macchina.' : undefined;
@@ -65,6 +69,7 @@ export function Workout({ setup }: { setup: Setup }) {
           </div>
         </header>
         <p className="line" aria-live="polite">{h.line && <span>{h.line}</span>}</p>
+        {tour && <TourMap tour={tour} metres={reached} />}
         <section className="panel">
           <div className="metrics">
             {goal && <div className="metric goal"><span>Obiettivo</span><strong>{goal.v}<small>{goal.u}</small></strong><em>{tell ?? (T.cadence && T.power ? `${T.cadence} ${CADENCE_UNIT[k]}` : '')}</em>
@@ -92,3 +97,5 @@ export function Workout({ setup }: { setup: Setup }) {
   );
 }
 const Metric = ({ n, v, u, note }: { n: string; v: string; u: string; note?: string }) => <div className="metric"><span>{n}</span><strong>{v}<small>{u}</small></strong>{note && <em>{note}</em>}</div>;
+/** About 150 heights are enough for a drawing; footage may carry thousands. */
+const thin = (p: { d: number; e?: number }[]) => { const step = Math.max(1, Math.floor(p.length / 150)); return p.filter((q, i) => q.e !== undefined && (i % step === 0 || i === p.length - 1)).map((q) => ({ d: q.d, e: q.e! })); };

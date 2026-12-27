@@ -1,3 +1,4 @@
+import { drawPlan, lapAt } from '../src/core/tour';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Engine, type Setup } from '../src/app/engine';
 import type { SessionRecord } from '../src/core/session';
@@ -36,3 +37,10 @@ describe('allenamento con la macchina', () => {
   it('la copia di sicurezza e il risultato sono lo stesso allenamento', () => { const s = new SessionRecorder('bike', DEFAULT_PROFILE), meta = { title: '', scene: '', source: '', completed: false, startedAt: new Date().toISOString() }; expect(s.finish(meta).id).toBe(s.finish(meta).id); });
 });
 it('non accetta chiavi ereditate in un pacchetto', async () => { const { checkPack } = await import('../src/core/packs'), { default: pack } = await import('../public/esempi/livelli-dolomiti.json'); const bad = structuredClone(pack) as { workouts: { blocks: { phase: string }[] }[] }; bad.workouts[0].blocks[0].phase = 'constructor'; expect(() => checkPack(bad)).toThrow(/phase/); vi.restoreAllMocks(); });
+
+describe('mappa del percorso', () => {
+  it('conta i giri e mette il segno nel punto raggiunto', () => {
+    expect(lapAt({ metres: 1000 }, 250)).toEqual({ lap: 1, into: 250, share: 0.25 }); expect(lapAt({ metres: 1000 }, 2100)).toMatchObject({ lap: 3, into: 100 });
+    const p = drawPlan([{ x: 0, z: 0 }, { x: 100, z: 0 }, { x: 100, z: 100 }, { x: 0, z: 100 }, { x: 0, z: 0 }], 120, 10); expect(p.at(0)).toEqual({ x: 10, y: 10 }); expect(p.at(0.5)).toEqual({ x: 110, y: 110 }); expect(p.at(0.125)).toEqual({ x: 60, y: 10 }); expect(p.done(0.125)).toBe('M10.0 10.0L60.0 10.0');
+  });
+});
