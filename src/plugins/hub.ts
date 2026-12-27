@@ -1,6 +1,8 @@
 import { type BleDevice, type BleTransport, webBluetooth } from '../ble/transport';
+import { Diagnosis, KNOWN_SERVICES } from '../ble/diagnosis';
+import { FTMS_CHAR, FTMS_SERVICE } from '../core/ftms';
 import { parseHeartRate } from '../core/sensors';
-import type { MachineKind, Sample } from '../core/types';
+import { KIND_LABEL, MACHINE_KINDS, type MachineKind, type Sample } from '../core/types';
 import type { MachineLink, MachinePlugin } from './api';
 import { BUILTIN } from './builtin';
 import { type MachineDescriptor, pluginFrom } from './descriptor';
@@ -22,6 +24,8 @@ export class DeviceHub {
   private turn = 0;
   /** What to do if the machine disconnects now. */
   private gone: () => void = () => {};
+  /** The latest attempt to connect a machine, ready to be copied and sent. */
+  diagnosis?: Diagnosis;
   private hr?: { bpm: number; at: number };
   private installed: MachinePlugin[] = [];
   constructor(private onState: (s: HubState) => void, private ble: BleTransport = webBluetooth) {}
@@ -43,26 +47,31 @@ export class DeviceHub {
   async connectMachine(kind: MachineKind, everything = false) {
     const usable = this.plugins.filter((p) => p.kinds.includes(kind));
     let device: BleDevice;
-    try { device = await this.ble.request(everything ? [] : usable.flatMap((p) => p.filters), usable.flatMap((p) => p.services)); }
+    try { device = await this.ble.request(everything ? [] : usable.flatMap((p) => p.filters), [...usable.flatMap((p) => p.services), ...KNOWN_SERVICES.map(([u]) => u)]); }
     catch (e) { this.set({ error: chooserError(e) }); return; }
     // The old connection must be fully closed first: it may be the same machine.
     await this.disconnectMachine();
-    const turn = this.turn; this.machine = device; this.set({ machine: 'connecting', machineName: device.name, error: undefined });
+    const turn = this.turn; this.diagnosis = new Diagnosis(device.name, KIND_LABEL[kind]); this.machine = device; this.set({ machine: 'connecting', machineName: device.name, error: undefined });
     device.onDrop(() => { if (this.machine === device) this.gone(); });
     try { await this.attach(device, kind, usable, turn); }
     catch (e) {
       if (turn !== this.turn) return;
-      this.gone = () => {}; device.disconnect(); this.machine = undefined;
+      this.gone = () => {}; device.disconnect(); this.machine = undefined; this.diagnosis?.note(`Errore: ${e instanceof Error ? e.message : e}`);
       this.set({ machine: 'off', error: e instanceof Error && !(e instanceof DOMException) ? e.message : `Collegamento con ${device.name} non riuscito. Avvicinati e riprova.` });
     }
   }
   private async attach(device: BleDevice, kind: MachineKind, usable: MachinePlugin[], turn: number) {
     let dropped = false; this.gone = () => { dropped = true; };
-    const gatt = await device.connect();
+    const raw = await device.connect(), gatt = this.diagnosis!.watch(raw);
     let plugin: MachinePlugin | undefined;
     for (const p of usable) if (await p.matches(gatt, kind)) { plugin = p; break; }
     if (dropped) throw new Error(`${device.name} si è scollegato. Riprova.`);
-    if (!plugin) throw new Error(`${device.name} non invia dati che l'app riconosce per questa macchina. Serve un plugin dedicato.`);
+    if (!plugin) {
+      for (const k of MACHINE_KINDS) if (k !== kind && (await raw.has(FTMS_SERVICE, FTMS_CHAR[k]))) throw new Error(`${device.name} risulta di un altro tipo. Scegli ${KIND_LABEL[k]} e riprova.`);
+      await this.diagnosis!.scan(raw);
+      throw new Error(`L'app non conosce ancora ${device.name}. Tocca Copia diagnosi e inviala: serve per aggiungerlo.`);
+    }
+    this.diagnosis!.note(`Plugin: ${plugin.name} ${plugin.version}`);
     this.data = {};
     const link = await plugin.open(gatt, kind, (s) => { if (turn !== this.turn) return; Object.assign(this.data, s); this.seen = performance.now(); });
     if (dropped || turn !== this.turn) { link.close(); throw new Error(`${device.name} si è scollegato. Riprova.`); }

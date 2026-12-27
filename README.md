@@ -4,14 +4,14 @@ App di allenamento per cyclette, tapis roulant, ellittica e vogatore. Si pedala,
 
 ## Stato
 
-Versione 0.1.0, prima versione funzionante. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
+Versione 0.1.1. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
 
 Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da telefono, tablet e TV, uso senza rete, compilazione dell'app per la Stick.
 
 **Da provare su dispositivi veri:**
 
 - [ ] Cyclette Toputure: collegamento e lettura di velocità, cadenza e watt.
-- [ ] Ellittica skandika Ares: il protocollo iConsole+ è un'ipotesi. Alcune console usano il Bluetooth classico, che nessun browser vede. Per saperlo basta un'app che cerca dispositivi Bluetooth LE (per esempio nRF Connect) vicino alla macchina accesa.
+- [ ] Ellittica skandika Ares: si presenta come HT più dieci cifre e usa il protocollo Delightech (`src/core/delightech.ts`), non iConsole+. Il primo collegamento è fallito con la 0.1.0; la 0.1.1 va provata. Se non va, in Attrezzi c'è Copia diagnosi.
 - [ ] Pixel Watch 5: trasmissione del battito.
 - [ ] Fire TV Stick: installazione, telecomando, fluidità, Bluetooth.
 - [ ] Un percorso reale completo di Van Gestel, in particolare quelli in AV1 su iPad.
@@ -89,4 +89,4 @@ I dati restano sul dispositivo. L'app non ha server né account. Da Profilo si s
 - Carattere: Archivo (SIL OFL 1.1).
 - Testi completi in [public/licenze.txt](public/licenze.txt).
 
-I protocolli sono stati riscritti da zero e confrontati con pyftms (FTMS), iconsole-bike-client, gli appunti di vmedea e qdomyos-zwift (iConsole+). Per le riprese si legge anche il formato di Incyclist.
+I protocolli sono stati riscritti da zero e confrontati con pyftms (FTMS), iconsole-bike-client, gli appunti di vmedea e qdomyos-zwift (iConsole+ e console HT). Per le riprese si legge anche il formato di Incyclist.

@@ -35,6 +35,22 @@ describe('collegamento con le macchine', () => {
     const e = engineOn(hub, 'elliptical'); await ride(e, 5); expect(e.hud.status).toBe('corre'); expect(hub.sample()!.speedKmh).toBe(8.5);
     e.pause(); await ride(e, 8); const before = m.levels(); e.resume(); await ride(e, 5); expect(e.hud.status).toBe('corre'); expect(m.levels()).toBeGreaterThan(before);
   });
+  it('ellittica skandika Ares (console HT): si collega, legge i dati e regola la resistenza', async () => {
+    const sent: number[][] = []; let tell = (_: DataView) => {}, n = 0, held = 6; // the level set by hand before connecting
+    const gatt: Gatt = { name: 'HT1704210060', has: async (s, c) => fullUuid(s) === fullUuid('fff0') && (c === undefined || ['fff1', 'fff2'].includes(c as string)), read: async () => bytes(), subscribe: async (_, __, f) => { tell = f; }, write: async (_, __, d) => {
+      sent.push([...d]); if (d[0] !== 0x20) return; if (sent.length > 14) held = d[2];
+      tell([bytes(0x20, 0x00, 0x01, 0x23, 0, 0x12, 0x00, 0x45, 0, 0x00, 0x98, 0), bytes(0x20, 0x10, 0x00, 0x62, 0, 0x12, 0x00, 0x45, 0, 0x00, 0x98, 0), bytes(0x20, 1, held, 0, 0)][n++ % 3]); } };
+    const { hub } = hubWith(gatt), p = hub.connectMachine('elliptical'); await later(400); await p; expect(hub.state).toMatchObject({ machine: 'on', pluginName: 'skandika Ares (console HT)' });
+    await later(3600); expect(sent[0]).toEqual([0x40, 0, 0x9a, 0x24, 0xfe]); expect(sent[1]).toEqual([0x20, 1, 1, 0, 0x22]);
+    expect(hub.sample()).toMatchObject({ speedKmh: 12.3, cadence: 124, power: 98, kcal: 45, resistance: 6 }); expect(sent.at(-1)![2]).toBe(6);
+    await hub.link!.apply({ resistance: 1 }); await later(4000); expect(sent.at(-1)![2]).toBe(24); expect(hub.sample()!.resistance).toBe(24);
+    expect(hub.diagnosis!.text).toContain('fff1 < 20 00 01 23'); await hub.disconnectMachine(); const k = sent.length; await later(2000); expect(sent.length).toBe(k);
+  });
+  it('una macchina sconosciuta lascia una diagnosi, una del tipo sbagliato dice quale scegliere', async () => {
+    const odd: Gatt = { name: 'Boh', has: async (s) => fullUuid(s) === fullUuid('ffe0'), read: async () => bytes(), subscribe: async () => {}, write: async () => {} }, a = hubWith(odd);
+    await a.hub.connectMachine('bike'); expect(a.hub.state.error).toMatch(/Copia diagnosi/); expect(a.hub.diagnosis!.text).toContain('Servizi: ffe0');
+    const b = hubWith(standardMachine(0x2ace, 0, {}).gatt); await b.hub.connectMachine('bike'); expect(b.hub.state.error).toMatch(/Scegli Ellittica/);
+  });
   it('dopo più interruzioni resta una sola serie di richieste', async () => {
     const m = iconsoleMachine(), { hub, drop } = hubWith(m.gatt), p = hub.connectMachine('elliptical'); await later(3000); await p;
     for (let i = 0; i < 3; i++) { drop(); await later(6000); } expect(hub.state.machine).toBe('on');

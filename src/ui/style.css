@@ -198,3 +198,5 @@ input:not([type=range]) { width: 100%; min-height: 48px; margin-top: 6px; paddin
   .ride-film .panel { padding: 8px 12px; } .ride-film .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 8px; } .ride-film .metric strong { font-size: 21px; } .ride-film .metric > span, .ride-film .metric em { font-size: 11px; white-space: nowrap; } .ride-film .metric:not(.goal) em { display: none; }
   .ride-film .goal { padding-bottom: 4px; } .ride-film .goal .icon, .ride-film .trim button { width: 44px; height: 36px; min-height: 0; } .ride-film .drive { font-size: 11px; }
 }
+.diagnosis { width: 100%; min-height: 160px; margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; }
+.gapped { margin: 10px 10px 0 0; } .reading + button { margin-right: 10px; }

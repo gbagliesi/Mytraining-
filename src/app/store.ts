@@ -63,7 +63,7 @@ export const useApp = create<State>((set, get) => ({
   say: (toast) => set({ toast }),
 }));
 
-export const hub = new DeviceHub((s) => { useApp.setState({ hub: s }); if (s.error) useApp.setState({ toast: s.error }); }, native && { ...nativeTransport(native, openChooser), available: () => nativeInfo.bluetooth });
+export const hub = new DeviceHub((s) => { useApp.setState({ hub: s }); if (s.error) useApp.setState({ toast: s.error }); else if (s.machine === 'connecting') useApp.setState({ toast: undefined }); }, native && { ...nativeTransport(native, openChooser), available: () => nativeInfo.bluetooth });
 hub.setInstalled(useApp.getState().plugins);
 
 export const allWorkouts = (packs: LevelPack[]): Workout[] => [...WORKOUTS, ...packs.flatMap((p) => p.workouts)];

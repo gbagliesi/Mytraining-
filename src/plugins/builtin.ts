@@ -3,6 +3,7 @@ import { control, FTMS_CHAR, FTMS_CONTROL, FTMS_FEATURE, FTMS_RANGE, FTMS_SERVIC
 import { cyclingPowerParser, parseRunning, speedCadenceParser } from '../core/sensors';
 import type { MachineKind, Sample, Targets } from '../core/types';
 import { MACHINE_KINDS } from '../core/types';
+import { delightechPlugin } from './delightech';
 import { iconsolePlugin } from './iconsole';
 import { type MachineLink, type MachinePlugin, NO_CONTROL } from './api';
 
@@ -123,6 +124,7 @@ function readOnly(p: Omit<MachinePlugin, 'builtin' | 'version' | 'matches' | 'op
 
 export const BUILTIN: MachinePlugin[] = [
   ftms,
+  delightechPlugin,
   iconsolePlugin,
   readOnly({ id: 'standard.potenza', name: 'Misuratore di potenza', description: 'Pedali, guarniture e rulli che trasmettono potenza e cadenza.', kinds: ['bike'], service: 0x1818, char: 0x2a63, parser: cyclingPowerParser }),
   readOnly({ id: 'standard.cadenza', name: 'Sensore velocità e cadenza', description: 'Un sensore economico rende compatibile anche una cyclette senza Bluetooth.', kinds: ['bike', 'elliptical'], service: 0x1816, char: 0x2a5b, parser: speedCadenceParser }),

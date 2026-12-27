@@ -9,8 +9,8 @@ const PORTS: { service: Uuid; notify: Uuid; write: Uuid }[] = [
 ];
 
 export const iconsolePlugin: MachinePlugin = {
-  id: 'skandika.iconsole', name: 'skandika Ares e iConsole+', version: '0.1.0', builtin: true,
-  description: 'Per l\'ellittica skandika Ares e le altre macchine che usano l\'app iConsole+. Da verificare sulla macchina vera.',
+  id: 'skandika.iconsole', name: 'iConsole+', version: '0.1.0', builtin: true,
+  description: 'Per le macchine che usano l\'app iConsole+. Da verificare su una macchina vera.',
   kinds: ['elliptical', 'bike', 'rower'],
   filters: [{ namePrefix: 'iConsole' }, { namePrefix: 'ICONSOLE' }, { namePrefix: 'i-Console' }, { namePrefix: 'I-CONSOLE' }, { namePrefix: 'I-Console' }, { namePrefix: 'skandika' }, { namePrefix: 'Skandika' }, { services: [PORTS[0].service] }],
   services: PORTS.map((p) => p.service),

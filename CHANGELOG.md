@@ -1,5 +1,11 @@
 # Novità
 
+## 0.1.1 (27 dicembre 2026)
+
+- Nuovo collegamento per la skandika Ares e le altre console che via Bluetooth si chiamano HT seguito da un numero. Non usano iConsole+, come si pensava. Ancora da confermare sulla macchina.
+- Copia diagnosi, in Attrezzi: i messaggi scambiati con la macchina, da inviare quando qualcosa non funziona.
+- Se si sceglie il tipo di macchina sbagliato, l'app dice quale scegliere (macchine FTMS).
+
 ## 0.1.0 (27 dicembre 2026)
 
 Prima versione funzionante.

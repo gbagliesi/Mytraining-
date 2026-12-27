@@ -192,7 +192,7 @@ describe('device hub', () => {
   });
   it('says so when no plugin understands the device', async () => {
     const { hub } = rig(); await hub.connectMachine('bike');
-    expect(hub.state.machine).toBe('off'); expect(hub.state.error).toMatch(/plugin dedicato/);
+    expect(hub.state.machine).toBe('off'); expect(hub.state.error).toMatch(/Copia diagnosi/);
   });
 });
 
