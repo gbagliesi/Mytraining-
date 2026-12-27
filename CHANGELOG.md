@@ -3,6 +3,7 @@
 ## 0.1.1 (27 dicembre 2026)
 
 - Nuovo collegamento per la skandika Ares e le altre console che via Bluetooth si chiamano HT seguito da un numero. Non usano iConsole+, come si pensava. Ancora da confermare sulla macchina.
+- Allenamento: i tasti + e − ora sono etichettati Intensità, mostrano la percentuale e confermano il nuovo obiettivo. Sulle macchine regolabili ogni pressione vale circa un livello. Funzionano anche nel percorso libero, sulla resistenza.
 - Copia diagnosi, in Attrezzi: i messaggi scambiati con la macchina, da inviare quando qualcosa non funziona.
 - Se si sceglie il tipo di macchina sbagliato, l'app dice quale scegliere (macchine FTMS).
 

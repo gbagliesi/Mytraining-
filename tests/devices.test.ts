@@ -46,6 +46,11 @@ describe('collegamento con le macchine', () => {
     await hub.link!.apply({ resistance: 1 }); await later(4000); expect(sent.at(-1)![2]).toBe(24); expect(hub.sample()!.resistance).toBe(24);
     expect(hub.diagnosis!.text).toContain('fff1 < 20 00 01 23'); await hub.disconnectMachine(); const k = sent.length; await later(2000); expect(sent.length).toBe(k);
   });
+  it('i tasti + e − cambiano obiettivo, resistenza della macchina e messaggio', async () => {
+    const m = standardMachine(0x2ad2, 0x2004, { 0x2ad6: bytes(10, 0, 240, 0, 10, 0) }), { hub } = hubWith(m.gatt), p = hub.connectMachine('bike'); await later(500); await p; const level = () => m.sent.filter((x) => x[0] === 4).at(-1)![1];
+    const e = engineOn(hub, 'bike'); await ride(e, 3, m.move); const was = level(), goal = e.hud.targets.power!; e.adjust(2); expect(e.hud.line).toMatch(/^Intensità 110%/); await ride(e, 2, m.move); expect(level()).toBeGreaterThan(was); expect(e.hud.targets.power!).toBeGreaterThan(goal);
+    const f = engineOn(hub, 'bike', WORKOUTS[0]); await ride(f, 3, m.move); const n = m.sent.length; await ride(f, 2, m.move); expect(m.sent.length).toBe(n); f.adjust(1); await ride(f, 2, m.move); expect(m.sent.length).toBeGreaterThan(n);
+  });
   it('una macchina sconosciuta lascia una diagnosi, una del tipo sbagliato dice quale scegliere', async () => {
     const odd: Gatt = { name: 'Boh', has: async (s) => fullUuid(s) === fullUuid('ffe0'), read: async () => bytes(), subscribe: async () => {}, write: async () => {} }, a = hubWith(odd);
     await a.hub.connectMachine('bike'); expect(a.hub.state.error).toMatch(/Copia diagnosi/); expect(a.hub.diagnosis!.text).toContain('Servizi: ffe0');

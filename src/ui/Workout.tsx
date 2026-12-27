@@ -47,6 +47,11 @@ export function Workout({ setup }: { setup: Setup }) {
   const hint = setup.source === 'macchina' && T.power && !hub.link?.capabilities.resistance && !hub.link?.capabilities.power ? 'Regola la resistenza a mano fino a raggiungere i watt.' : k === 'treadmill' && goal && setup.source === 'macchina' ? 'La velocità del nastro la cambi tu, dalla macchina.' : undefined;
   const tell = manual || free || h.status !== 'corre' || h.miss === undefined ? undefined : h.miss < -0.1 ? 'Spingi un po\' di più' : h.miss > 0.1 ? 'Stai andando oltre' : 'In linea';
   const next = VIEWS[(VIEWS.findIndex((v) => v.id === choice.view) + 1) % VIEWS.length];
+  const least = free ? -4 : -6, most = free ? 15 : 6;
+  const trim = <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? 'Resistenza' : 'Intensità'}</span>
+    <button type="button" aria-label={free ? 'Meno resistenza' : 'Meno intenso'} onClick={() => engine.adjust(-1)} disabled={h.trim <= least}><Icon n="minus" size={22} /></button>
+    <output>{free ? (L.resistance !== undefined ? num(L.resistance) : '–') : `${100 + h.trim * 5}%`}</output>
+    <button type="button" aria-label={free ? 'Più resistenza' : 'Più intenso'} onClick={() => engine.adjust(1)} disabled={h.trim >= most}><Icon n="plus" size={22} /></button></div>;
   return (
     <main className={`ride ${film ? 'ride-film' : ''}`}>
       {film && <div className="film"><div ref={host} />{trouble && <p role="alert"><b>Il video non parte</b>{trouble} L'allenamento continua lo stesso.</p>}{tap && !trouble && <p><b>Il dispositivo ha fermato il video</b><button type="button" onClick={() => { tap(); setTap(undefined); }}>Avvia il video</button></p>}</div>}
@@ -63,12 +68,14 @@ export function Workout({ setup }: { setup: Setup }) {
         <section className="panel">
           <div className="metrics">
             {goal && <div className="metric goal"><span>Obiettivo</span><strong>{goal.v}<small>{goal.u}</small></strong><em>{tell ?? (T.cadence ? `${T.cadence} ${CADENCE_UNIT[k]}` : '')}</em>
-              <div className="trim"><button type="button" aria-label="Meno intenso" onClick={() => engine.adjust(-1)} disabled={h.trim <= -6}><Icon n="minus" size={20} /></button><button type="button" aria-label="Più intenso" onClick={() => engine.adjust(1)} disabled={h.trim >= 6}><Icon n="plus" size={20} /></button></div></div>}
+              {trim}</div>}
+            {free && setup.source === 'macchina' && ble.machine === 'on' && hub.link?.capabilities.resistance && <div className="metric goal only">{trim}</div>}
             {!manual && L.power !== undefined && k !== 'treadmill' && <Metric n="Potenza" v={num(L.power)} u="W" />}
             {!manual && <Metric n="Velocità" v={num(L.speedKmh ?? 0, 1)} u="km/h" />}
             {!manual && <Metric n="Cadenza" v={num(L.cadence ?? 0)} u={CADENCE_UNIT[k]} />}
             <Metric n="Battito" v={L.heartRate ? num(L.heartRate) : '–'} u="bpm" note={zone ? `Zona ${zone.n}, ${zone.name.toLowerCase()}` : undefined} />
             {!manual && <Metric n="Distanza" v={km(h.distanceM)} u="km" note={h.grade ? `Pendenza ${num(h.grade, 1)}%` : undefined} />}
+            {!free && setup.source === 'macchina' && L.resistance !== undefined && <Metric n="Resistenza" v={num(L.resistance)} u="" />}
             <Metric n={COUNT_LABEL[k]} v={num(h.count)} u={h.countEstimated ? '(stima)' : ''} />
             <Metric n="Energia (stima)" v={num(h.kcal)} u="kcal" />
           </div>

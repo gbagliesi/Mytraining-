@@ -102,11 +102,11 @@ export function locate(w: Workout, t: number) {
 export function targetsFor(kind: MachineKind, b: Block, p: Profile, trim = 0): Targets {
   const th = threshold(kind, p), e = b.effort * (1 + trim * 0.05);
   const slope = kind === 'rower' ? 0 : b.incline ?? 0; // water is flat
-  const t: Targets = { cadence: Math.round(th.cadence * (b.cadence ?? 1)), incline: slope, resistance: Math.max(0.05, Math.min(1, 0.15 + 0.5 * e * (0.5 + p.intensity / 14))) };
+  const t: Targets = { cadence: Math.round(th.cadence * (b.cadence ?? 1)), incline: slope, resistance: Math.max(0.05, Math.min(1, 0.15 + 0.5 * b.effort * (0.5 + p.intensity / 14) + trim * 0.05)) }; // one press is about one level on a machine with 24
   if (kind === 'treadmill') {
     // Climbing costs effort, so the belt slows down for the same work.
     t.speedKmh = Math.round((th.speedKmh * e) / (1 + (b.incline ?? 0) * 0.055) * 10) / 10;
     delete t.cadence;
-  } else t.power = Math.round((th.power * e) / 5) * 5;
+  } else t.power = Math.round(Math.round((th.power * b.effort) / 5) * 5 * (1 + trim * 0.05)); // round figures in the programme, but every press must show
   return t;
 }

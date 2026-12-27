@@ -190,13 +190,16 @@ describe('device hub', () => {
     expect(hub.sample()!.speedKmh).toBe(0);
     vi.restoreAllMocks();
   });
-  it('says so when no plugin understands the device', async () => {
+  it('says which kind to choose when the wrong one is picked', async () => {
     const { hub } = rig(); await hub.connectMachine('bike');
-    expect(hub.state.machine).toBe('off'); expect(hub.state.error).toMatch(/Copia diagnosi/);
+    expect(hub.state.machine).toBe('off'); expect(hub.state.error).toMatch(/Scegli Tapis roulant/);
   });
 });
 
 describe('coach and simulator', () => {
+  it('every press of + or − changes the target', () => {
+    for (const kind of ['bike', 'elliptical', 'rower', 'treadmill'] as const) for (let k = -6; k < 6; k++) { const of = (n: number) => { const t = targetsFor(kind, WORKOUTS[1].blocks[0], DEFAULT_PROFILE, n); return t.power ?? t.speedKmh!; }; expect(of(k + 1), `${kind} ${k}`).toBeGreaterThan(of(k)); }
+  });
   it('announces blocks, corrects, and does not chatter', () => {
     const w = WORKOUTS[2], c = new Coach(w, 'bike', 'Ada'); let lines = 0;
     for (let t = 0; t < duration(w); t++) { const b = locate(w, t)!.block; if (c.update(t, 1, { power: 60, cadence: 60 }, targetsFor('bike', b, P), 2)) lines++; }

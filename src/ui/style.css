@@ -109,7 +109,8 @@ input[type=range] { display: block; width: 100%; height: 44px; accent-color: var
 .metric { min-width: 78px; } .metric > span { font-size: 14px; color: #d3d8da; } .metric em { display: block; font-style: normal; font-size: 13px; color: #d3d8da; }
 .metric strong { display: block; font-size: clamp(28px, 3.3vw, 42px); font-stretch: 76%; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap; } .metric small { font-size: 15px; font-weight: 500; font-stretch: 100%; margin-left: 4px; color: #d3d8da; }
 .goal { display: grid; grid-template-columns: auto auto; column-gap: 14px; padding-right: clamp(14px, 2vw, 30px); border-right: 1px solid rgb(255 255 255 / .22); min-width: 178px; } .goal > span, .goal > strong, .goal > em { grid-column: 1; } .goal strong { color: #ff9a84; } .goal em { min-width: 128px; }
-.trim { grid-column: 2; grid-row: 1 / 4; display: flex; gap: 6px; align-items: center; } .trim button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: rgb(255 255 255 / .16); }
+.trim { grid-column: 2; grid-row: 1 / 4; display: grid; grid-template-columns: 48px minmax(58px, auto) 48px; gap: 4px 6px; align-items: center; justify-items: center; align-self: center; } .trim > span { grid-column: 1 / -1; font-size: 14px; color: #d3d8da; } .trim output { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; } .trim button { width: 48px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: rgb(255 255 255 / .2); } .goal.only { min-width: 0; }
+.tv .trim > span, .tv .trim output { font-size: 24px; }
 .hint { margin-top: 8px; font-size: 15px; } .drive { display: flex; align-items: center; gap: 14px; font-size: 14px; margin-top: 4px; } .drive input { flex: 1; max-width: 340px; }
 .course { display: flex; align-items: flex-end; gap: 16px; margin-top: 12px; } .course .strip { flex: 1; height: 34px; } .course > span { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .banner { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 4px; padding: 22px 34px; border-radius: 18px; background: var(--chalk); color: var(--ink); text-align: center; width: min(90vw, 460px); } .banner b { font-size: 26px; line-height: 1.15; } .banner button { margin-top: 10px; min-height: 44px; padding: 0 18px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
@@ -200,3 +201,4 @@ input:not([type=range]) { width: 100%; min-height: 48px; margin-top: 6px; paddin
 }
 .diagnosis { width: 100%; min-height: 160px; margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; }
 .gapped { margin: 10px 10px 0 0; } .reading + button { margin-right: 10px; }
+.ride-film .goal em, .ride-film .goal { min-width: 0; }
