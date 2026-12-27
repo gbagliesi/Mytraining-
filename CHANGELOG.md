@@ -1,5 +1,9 @@
 # Novità
 
+## 0.1.2 (27 dicembre 2026)
+
+- Profili di resistenza per ellittica e cyclette, con i nomi della skandika Ares: P2 Steps, P3 Hill, P4 Rolling, P5 Valley, P6 Fat Burn. Durata da 5 a 90 minuti. Sulle macchine regolabili la resistenza cambia da sola a ogni colonna. P1, il manuale, corrisponde al Percorso libero.
+
 ## 0.1.1 (27 dicembre 2026)
 
 - Nuovo collegamento per la skandika Ares e le altre console che via Bluetooth si chiamano HT seguito da un numero. Non usano iConsole+, come si pensava. Ancora da confermare sulla macchina.

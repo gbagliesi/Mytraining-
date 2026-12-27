@@ -48,8 +48,8 @@ export class Engine {
   /** The + and − buttons: 5% of the target per press. In a free ride there is no target, so they move the machine's resistance. */
   adjust(d: number) {
     const { workout, kind } = this.setup, free = workout.free; this.trim = Math.max(free ? -4 : -6, Math.min(free ? 15 : 6, this.trim + d)); this.touched = true;
-    const t = targetsFor(kind, this.hud.block ?? workout.blocks[0], this.profile, this.trim), goal = t.power ? `${t.power} W` : `${String(t.speedKmh).replace('.', ',')} km/h`;
-    this.lineLeft = 2.5; this.set({ trim: this.trim, line: free ? `Resistenza al ${Math.round(this.freeResistance * 100)}%` : `Intensità ${100 + this.trim * 5}%, obiettivo ${goal}` });
+    const t = targetsFor(kind, this.hud.block ?? workout.blocks[0], this.profile, this.trim), goal = this.hud.targets.power === undefined && t.power ? '' : t.power ? `${t.power} W` : `${String(t.speedKmh).replace('.', ',')} km/h`;
+    this.lineLeft = 2.5; this.set({ trim: this.trim, line: free ? `Resistenza al ${Math.round(this.freeResistance * 100)}%` : `Intensità ${100 + this.trim * 5}%${goal && `, obiettivo ${goal}`}` });
   }
   private touched = false;
   private get freeResistance() { return Math.max(0.05, Math.min(1, 0.25 + this.trim * 0.05)); }
@@ -66,6 +66,7 @@ export class Engine {
     const at = locate(workout, this.t); if (!at) { this.finish(this.recorder.seconds >= duration(workout) * 0.6); return; } // skipping to the end does not complete a programme
     const filmed = film?.tracked ? locateOnTrack(film.track, this.roadM).grade : undefined;
     const targets: Targets = workout.free ? { incline: Math.max(0, filmed ?? 0), ...(this.touched ? { resistance: this.freeResistance } : {}) } : targetsFor(kind, at.block, this.profile, this.trim), grade = filmed ?? targets.incline ?? 0;
+    if (at.block.level !== undefined && this.link?.capabilities.resistance) delete targets.power; // the machine follows the levels, the person only keeps the cadence
     const paused = h.status === 'pausa';
     let s: Sample | undefined;
     if (this.sim) s = this.sim.step(dt, { ...targets, incline: Math.max(-6, grade) }, this.drive, !paused);

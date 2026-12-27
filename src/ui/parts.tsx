@@ -11,7 +11,7 @@ export function Strip({ w, at, tone = 'ink' }: { w: Workout; at?: number; tone?:
     <div className={`strip strip-${tone} ${w.blocks.length > 20 ? 'strip-dense' : ''}`} role="img" aria-label={`${w.blocks.length} blocchi, ${clock(total)} in tutto`}>
       {w.blocks.map((b, i) => {
         const from = x; x += b.seconds; const now = at !== undefined && at >= from && at < x, k = at === undefined ? 0 : Math.max(0, Math.min(1, (at - from) / b.seconds));
-        return <i key={i} title={`${PHASE_LABEL[b.phase]}, ${clock(b.seconds)}`} data-now={now || undefined} style={{ flexGrow: b.seconds, height: `${Math.round(18 + Math.min(1, (b.effort - 0.35) / 0.85) * 82)}%` }}>{at !== undefined && <b style={{ width: `${k * 100}%` }} />}</i>;
+        return <i key={i} title={`${PHASE_LABEL[b.phase]}, ${clock(b.seconds)}`} data-now={now || undefined} style={{ flexGrow: b.seconds, height: `${Math.round(b.level !== undefined ? 6 + b.level * 94 : 18 + Math.min(1, (b.effort - 0.35) / 0.85) * 82)}%` }}>{at !== undefined && <b style={{ width: `${k * 100}%` }} />}</i>;
       })}
     </div>
   );

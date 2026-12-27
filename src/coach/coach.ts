@@ -31,8 +31,9 @@ export class Coach {
     const at = locate(this.workout, t);
     if (!at) return undefined;
     if (at.index !== this.block) {
+      const before = this.workout.blocks[at.index - 1], same = at.block.level !== undefined && before?.phase === at.block.phase; // sixteen columns would be sixteen speeches
       this.block = at.index; this.flags.clear(); this.off = this.on = 0;
-      const line = at.block.cue ?? (at.block.seconds >= 45 ? defaultCue(at.block) : undefined);
+      const line = at.block.cue ?? (at.block.seconds >= 45 && !same ? defaultCue(at.block) : undefined);
       if (line) return this.say(t, line, at.block.phase === 'spinta' || at.block.phase === 'salita' ? 'clap' : 'talk', 9);
     }
     if (zone === 5 && t > this.hotUntil && at.block.effort < 0.95) { this.hotUntil = t + 180; return this.say(t, 'Il battito è molto alto. Rallenta e respira: contano le tue sensazioni, non il programma.', 'talk', 12); }

@@ -202,3 +202,4 @@ input:not([type=range]) { width: 100%; min-height: 48px; margin-top: 6px; paddin
 .diagnosis { width: 100%; min-height: 160px; margin-top: 10px; font: 13px/1.4 ui-monospace, monospace; }
 .gapped { margin: 10px 10px 0 0; } .reading + button { margin-right: 10px; }
 .ride-film .goal em, .ride-film .goal { min-width: 0; }
+.quiet + .cards { margin-top: 14px; }

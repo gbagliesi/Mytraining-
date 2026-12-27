@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { allWorkouts, hub, useApp } from '../app/store';
 import type { Source } from '../app/engine';
 import { KIND_LABEL, MACHINE_KINDS } from '../core/types';
-import { DIFFICULTIES, duration } from '../core/workouts';
+import { DIFFICULTIES, duration, sized } from '../core/workouts';
 import { unlockAudio } from '../coach/voice';
 import { SCENES } from '../world/scenes';
 import { FilmDialog } from './Films';
@@ -12,7 +12,7 @@ import { Choices, Dialog, Strip } from './parts';
 
 export function Allenati() {
   const { choice, choose, packs, films, hub: ble, start, go, profile, setProfile } = useApp(), [ask, setAsk] = useState(false), [adding, setAdding] = useState(false);
-  const list = allWorkouts(packs).filter((w) => w.kinds.includes(choice.kind)), w = list.find((x) => x.id === choice.workoutId) ?? list[1], film = films.find((f) => f.id === choice.filmId), diff = DIFFICULTIES.find((d) => d.id === w.difficulty)!.name;
+  const list = allWorkouts(packs).filter((w) => w.kinds.includes(choice.kind)).map((w) => sized(w, choice.minutes)), w = list.find((x) => x.id === choice.workoutId) ?? list[1], film = films.find((f) => f.id === choice.filmId), diff = DIFFICULTIES.find((d) => d.id === w.difficulty)!.name;
   const linked = ble.machine === 'on' && hub.link?.kind === choice.kind;
   const begin = (source: Source) => { unlockAudio(); setAsk(false); start({ workout: w, kind: choice.kind, source, film, sceneName: film?.title ?? SCENES.find((s) => s.id === choice.scene)!.name }); };
   return (
@@ -31,6 +31,7 @@ export function Allenati() {
           <div className="programmes">
             {list.map((x) => <button key={x.id} type="button" aria-pressed={x.id === w.id} onClick={() => choose({ workoutId: x.id })}><b>{x.title}</b><small>{x.free ? 'libero' : minutes(duration(x))}</small><Strip w={x} /></button>)}
           </div>
+          {w.profile && <label className="slider">Durata del profilo <output>{choice.minutes} min</output><input type="range" min="5" max="90" step="5" value={choice.minutes} onChange={(e) => choose({ minutes: Number(e.target.value) })} /></label>}
           <label className="slider">Intensità personale <output>{profile.intensity} su 10</output><input type="range" min="1" max="10" value={profile.intensity} onChange={(e) => setProfile({ intensity: Number(e.target.value) })} /></label>
         </div>
         <footer><p className="link-state">{linked ? <><i className="ok" />{ble.machineName}</> : <><i />Nessun attrezzo collegato</>}{ble.heart === 'on' && <><i className="ok" />Battito</>}</p>

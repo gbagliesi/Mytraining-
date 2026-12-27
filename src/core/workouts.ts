@@ -18,6 +18,8 @@ export interface Block {
   effort: number;
   /** Multiplier on the usual cadence. */
   cadence?: number;
+  /** Resistance as a fraction of the peak, in programmes that follow a profile of levels. */
+  level?: number;
   /** Treadmill slope or simulated road grade, in percent. */
   incline?: number;
   /** What the instructor says at the start of the block. */
@@ -32,6 +34,8 @@ export interface Workout {
   blocks: Block[];
   /** No targets: ride as you like, for as long as you like. */
   free?: boolean;
+  /** The console's name for a resistance profile (P2, P3…). Its length is chosen by the person. */
+  profile?: string;
   /** Id of the installed pack it comes from; undefined for the built-in ones. */
   pack?: string;
 }
@@ -43,6 +47,21 @@ const warm = (min: number, cue?: string): Block => ({ phase: 'riscaldamento', se
 const cool = (min: number): Block => ({ phase: 'defaticamento', seconds: m(min), effort: 0.42, cadence: 0.85, cue: 'Il lavoro è fatto. Lascia scendere il respiro, senza fermarti.' });
 const rep = (n: number, f: (i: number) => Block[]) => Array.from({ length: n }, (_, i) => f(i)).flat();
 const count = ['Prima', 'Seconda', 'Terza', 'Quarta', 'Quinta', 'Sesta', 'Settima', 'Ottava', 'Nona', 'Decima'];
+
+/** The preset programmes of consoles like the skandika Ares: sixteen columns of resistance. The names are the console's, the heights are ours. */
+const column = (profile: string, title: string, summary: string, cue: string, levels: number[]): Workout => ({
+  id: `profilo-${profile.toLowerCase()}`, profile, title: `${profile} ${title}`, summary, difficulty: 'intermedio', kinds: ['elliptical', 'bike'],
+  blocks: levels.map((level, i): Block => ({ phase: i === 0 ? 'riscaldamento' : i === levels.length - 1 ? 'defaticamento' : level >= 0.8 ? 'spinta' : level >= 0.5 ? 'ritmo' : 'recupero', seconds: 75, level, effort: 0.4 + 0.5 * level, ...(i === 0 ? { cue } : {}) })),
+});
+export const PROFILES: Workout[] = [
+  column('P2', 'Steps', 'Gradoni: la resistenza sale a scalini e poi ridiscende.', 'Si sale a gradoni. Tieni la stessa cadenza a ogni scalino.', [0.3, 0.3, 0.45, 0.45, 0.6, 0.6, 0.8, 0.8, 1, 1, 0.8, 0.8, 0.6, 0.6, 0.45, 0.3]),
+  column('P3', 'Hill', 'Una sola collina: si sale fino a metà, poi si scende.', 'Una collina sola. La cima è a metà strada.', [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1, 0.95, 0.85, 0.75, 0.6, 0.5, 0.4, 0.3]),
+  column('P4', 'Rolling', 'Saliscendi: tre dossi, con un tratto facile tra uno e l\'altro.', 'Saliscendi. Spingi sui dossi e respira nelle discese.', [0.3, 0.5, 0.8, 0.5, 0.35, 0.6, 0.9, 0.6, 0.35, 0.6, 1, 0.6, 0.35, 0.55, 0.4, 0.3]),
+  column('P5', 'Valley', 'Una valle: duro all\'inizio e alla fine, facile in mezzo.', 'Si parte e si arriva in alto. In mezzo c\'è la valle per recuperare.', [0.4, 0.8, 1, 0.85, 0.7, 0.55, 0.4, 0.35, 0.35, 0.45, 0.6, 0.75, 0.9, 1, 0.6, 0.3]),
+  column('P6', 'Fat Burn', 'Resistenza media e costante, dopo un avvio graduale.', 'Ritmo regolare per tutto il tempo. Devi riuscire a parlare.', [0.3, 0.45, 0.6, 0.65, 0.65, 0.7, 0.65, 0.65, 0.7, 0.65, 0.65, 0.7, 0.65, 0.6, 0.45, 0.3]),
+];
+/** A profile stretched or shortened to the chosen minutes. Other programmes keep their own length. */
+export const sized = (w: Workout, minutes: number): Workout => (w.profile ? { ...w, blocks: w.blocks.map((b) => ({ ...b, seconds: (minutes * 60) / w.blocks.length })) } : w);
 
 export const WORKOUTS: Workout[] = [
   { id: 'libero', title: 'Percorso libero', summary: 'Nessun obiettivo: vai quanto vuoi e fermati quando vuoi.', difficulty: 'base', kinds: MACHINE_KINDS, free: true, blocks: [{ phase: 'ritmo', seconds: 24 * 3600, effort: 0.6, cue: 'Nessun obiettivo oggi. Trova il tuo passo e goditi la strada.' }] },
@@ -102,7 +121,7 @@ export function locate(w: Workout, t: number) {
 export function targetsFor(kind: MachineKind, b: Block, p: Profile, trim = 0): Targets {
   const th = threshold(kind, p), e = b.effort * (1 + trim * 0.05);
   const slope = kind === 'rower' ? 0 : b.incline ?? 0; // water is flat
-  const t: Targets = { cadence: Math.round(th.cadence * (b.cadence ?? 1)), incline: slope, resistance: Math.max(0.05, Math.min(1, 0.15 + 0.5 * b.effort * (0.5 + p.intensity / 14) + trim * 0.05)) }; // one press is about one level on a machine with 24
+  const t: Targets = { cadence: Math.round(th.cadence * (b.cadence ?? 1)), incline: slope, resistance: Math.max(0.05, Math.min(1, (b.level !== undefined ? b.level * (0.25 + p.intensity * 0.06) : 0.15 + 0.5 * b.effort * (0.5 + p.intensity / 14)) + trim * 0.05)) }; // one press is about one level on a machine with 24
   if (kind === 'treadmill') {
     // Climbing costs effort, so the belt slows down for the same work.
     t.speedKmh = Math.round((th.speedKmh * e) / (1 + (b.incline ?? 0) * 0.055) * 10) / 10;

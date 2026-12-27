@@ -43,7 +43,7 @@ export function Workout({ setup }: { setup: Setup }) {
   }, [film]);
 
   const free = setup.workout.free, k = setup.kind, T = h.targets, L = h.live, manual = setup.source === 'manuale', zone = ZONES.find((z) => z.n === h.zone);
-  const goal = free ? undefined : T.power ? { v: `${T.power}`, u: 'W' } : T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : undefined;
+  const goal = free ? undefined : T.power ? { v: `${T.power}`, u: 'W' } : T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : T.cadence ? { v: `${T.cadence}`, u: CADENCE_UNIT[k] } : undefined;
   const hint = setup.source === 'macchina' && T.power && !hub.link?.capabilities.resistance && !hub.link?.capabilities.power ? 'Regola la resistenza a mano fino a raggiungere i watt.' : k === 'treadmill' && goal && setup.source === 'macchina' ? 'La velocità del nastro la cambi tu, dalla macchina.' : undefined;
   const tell = manual || free || h.status !== 'corre' || h.miss === undefined ? undefined : h.miss < -0.1 ? 'Spingi un po\' di più' : h.miss > 0.1 ? 'Stai andando oltre' : 'In linea';
   const next = VIEWS[(VIEWS.findIndex((v) => v.id === choice.view) + 1) % VIEWS.length];
@@ -67,7 +67,7 @@ export function Workout({ setup }: { setup: Setup }) {
         <p className="line" aria-live="polite">{h.line && <span>{h.line}</span>}</p>
         <section className="panel">
           <div className="metrics">
-            {goal && <div className="metric goal"><span>Obiettivo</span><strong>{goal.v}<small>{goal.u}</small></strong><em>{tell ?? (T.cadence ? `${T.cadence} ${CADENCE_UNIT[k]}` : '')}</em>
+            {goal && <div className="metric goal"><span>Obiettivo</span><strong>{goal.v}<small>{goal.u}</small></strong><em>{tell ?? (T.cadence && T.power ? `${T.cadence} ${CADENCE_UNIT[k]}` : '')}</em>
               {trim}</div>}
             {free && setup.source === 'macchina' && ble.machine === 'on' && hub.link?.capabilities.resistance && <div className="metric goal only">{trim}</div>}
             {!manual && L.power !== undefined && k !== 'treadmill' && <Metric n="Potenza" v={num(L.power)} u="W" />}
