@@ -55,7 +55,7 @@ export const KIND_LABEL: Record<MachineKind, string> = {
   bike: 'Cyclette', treadmill: 'Tapis roulant', elliptical: 'Ellittica', rower: 'Vogatore',
 };
 export const CADENCE_UNIT: Record<MachineKind, string> = {
-  bike: 'rpm', treadmill: 'passi/min', elliptical: 'passi/min', rower: 'colpi/min',
+  bike: 'pedalate/min', treadmill: 'passi/min', elliptical: 'passi/min', rower: 'colpi/min',
 };
 /** What the machine counts, for the statistics. */
 export const COUNT_LABEL: Record<MachineKind, string> = {

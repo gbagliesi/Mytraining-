@@ -4,7 +4,7 @@ import { totalXp, useApp } from '../app/store';
 import { athleteLevel } from '../core/levels';
 import type { SessionRecord } from '../core/session';
 import { toTcx } from '../core/session';
-import { CADENCE_UNIT, COUNT_LABEL, KIND_LABEL, MACHINE_KINDS, type MachineKind } from '../core/types';
+import { COUNT_LABEL, KIND_LABEL, MACHINE_KINDS, type MachineKind } from '../core/types';
 import { type Bar, Bars, Trace, ZoneBars } from './charts';
 import { day, giveFile, km, minutes, num } from './format';
 import { Icon } from './icons';
@@ -44,6 +44,6 @@ export const ExportButton = ({ s }: { s: SessionRecord }) => native ? null : <bu
 const Tile = ({ n, v }: { n: string; v: string }) => <div><dt>{n}</dt><dd>{v}</dd></div>;
 export function Detail({ s }: { s: SessionRecord }) {
   return <><p className="quiet">{new Date(s.startedAt).toLocaleString('it-IT', { dateStyle: 'long', timeStyle: 'short' })}, {s.scene}{s.completed ? '' : ', interrotto prima della fine'}{s.source === 'manuale' ? ', senza attrezzo collegato' : ''}</p>
-    <dl className="tiles"><Tile n="Tempo" v={minutes(s.seconds)} />{s.distanceM > 0 && <Tile n="Distanza" v={`${km(s.distanceM)} km`} />}<Tile n={s.countEstimated ? `${COUNT_LABEL[s.kind]} (stima)` : COUNT_LABEL[s.kind]} v={num(s.count)} /><Tile n="Energia (stima)" v={`${num(s.kcal)} kcal`} />{s.avgPower > 0 && <Tile n="Potenza media" v={`${s.avgPower} W`} />}{s.avgHr > 0 && <Tile n="Battito medio" v={`${s.avgHr} bpm`} />}{s.avgCadence > 0 && s.source !== 'manuale' && <Tile n="Cadenza media" v={`${s.avgCadence} ${CADENCE_UNIT[s.kind]}`} />}{s.accuracy > 0 && <Tile n="Tempo in obiettivo" v={`${Math.round(s.accuracy * 100)}%`} />}</dl>
+    <dl className="tiles"><Tile n="Tempo" v={minutes(s.seconds)} />{s.distanceM > 0 && <Tile n="Distanza" v={`${km(s.distanceM)} km`} />}<Tile n={s.countEstimated ? `${COUNT_LABEL[s.kind]} (stima)` : COUNT_LABEL[s.kind]} v={num(s.count)} /><Tile n="Energia (stima)" v={`${num(s.kcal)} kcal`} />{s.avgPower > 0 && <Tile n="Potenza media" v={`${s.avgPower} W`} />}{s.avgHr > 0 && <Tile n="Battito medio" v={`${s.avgHr} bpm`} />}{s.avgCadence > 0 && s.source !== 'manuale' && <Tile n={`${COUNT_LABEL[s.kind]} al minuto`} v={`${s.avgCadence}`} />}{s.accuracy > 0 && <Tile n="Tempo in obiettivo" v={`${Math.round(s.accuracy * 100)}%`} />}</dl>
     {s.maxHr > 0 && <Trace s={s} get={(p) => p.h} unit="bpm" title="Battito" />}{s.maxPower > 0 && <Trace s={s} get={(p) => p.w} unit="W" title="Potenza" />}{s.distanceM > 0 && <Trace s={s} get={(p) => p.v} unit="km/h" title="Velocità" digits={1} />}{s.maxHr > 0 && <ZoneBars zones={s.zones} />}</>;
 }

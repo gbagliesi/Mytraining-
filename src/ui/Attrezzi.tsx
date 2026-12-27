@@ -1,7 +1,7 @@
 import { hub, useApp } from '../app/store';
 import { native } from '../ble/native';
 import { isTv } from '../app/tv';
-import { KIND_LABEL, MACHINE_KINDS } from '../core/types';
+import { CADENCE_UNIT, KIND_LABEL, MACHINE_KINDS } from '../core/types';
 import type { LinkState } from '../plugins/hub';
 import { useState, useEffect } from 'react';
 import { installFile } from './Programmi';
@@ -12,7 +12,7 @@ const apple = /iPad|iPhone/.test(navigator.userAgent) || (/Mac/.test(navigator.p
 const STATE: Record<LinkState, string> = { off: 'Non collegato', connecting: 'Mi collego…', on: 'Collegato', lost: 'Collegamento perso, riprovo…' };
 export function Attrezzi() {
   const { hub: s, choice, choose, plugins, removePlugin, install, say } = useApp(), [bpm, setBpm] = useState<number>(), [read, setRead] = useState(''), [text, setText] = useState('');
-  useEffect(() => { const t = setInterval(() => { setBpm(hub.heartRate()); const d = hub.sample(); setRead(d ? [d.speedKmh !== undefined && `${d.speedKmh.toFixed(1).replace('.', ',')} km/h`, d.cadence !== undefined && `${Math.round(d.cadence)} di cadenza`, d.power !== undefined && `${Math.round(d.power)} W`].filter(Boolean).join(', ') : ''); }, 1000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => { setBpm(hub.heartRate()); const d = hub.sample(); setRead(d ? [d.speedKmh !== undefined && `${d.speedKmh.toFixed(1).replace('.', ',')} km/h`, d.cadence !== undefined && `${Math.round(d.cadence)} ${CADENCE_UNIT[choice.kind]}`, d.power !== undefined && `${Math.round(d.power)} W`].filter(Boolean).join(', ') : ''); }, 1000); return () => clearInterval(t); }, [choice.kind]);
   const copy = async () => { const t = hub.diagnosis?.text ?? ''; try { await navigator.clipboard.writeText(t); say('Diagnosi copiata. Incollala nella chat.'); } catch { setText(t); } };
   const busy = s.machine === 'connecting' || s.heart === 'connecting';
   return (

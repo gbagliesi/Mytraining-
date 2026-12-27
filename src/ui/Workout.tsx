@@ -77,11 +77,11 @@ export function Workout({ setup }: { setup: Setup }) {
             {free && setup.source === 'macchina' && ble.machine === 'on' && hub.link?.capabilities.resistance && <div className="metric goal only">{trim}</div>}
             {!manual && L.power !== undefined && k !== 'treadmill' && <Metric n="Potenza" v={num(L.power)} u="W" />}
             {!manual && <Metric n="Velocità" v={num(L.speedKmh ?? 0, 1)} u="km/h" />}
-            {!manual && <Metric n="Cadenza" v={num(L.cadence ?? 0)} u={CADENCE_UNIT[k]} />}
+            {!manual && <Metric n={`${COUNT_LABEL[k]}/min`} v={num(L.cadence ?? 0)} u="" />}
             <Metric n="Battito" v={L.heartRate ? num(L.heartRate) : '–'} u="bpm" note={zone ? `Zona ${zone.n}, ${zone.name.toLowerCase()}` : undefined} />
             {!manual && <Metric n="Distanza" v={km(h.distanceM)} u="km" note={h.grade ? `Pendenza ${num(h.grade, 1)}%` : undefined} />}
             {!free && setup.source === 'macchina' && L.resistance !== undefined && <Metric n="Resistenza" v={num(L.resistance)} u="" />}
-            <Metric n={COUNT_LABEL[k]} v={num(h.count)} u={h.countEstimated ? '(stima)' : ''} />
+            <Metric n={COUNT_LABEL[k]} v={num(h.count)} u={h.countEstimated ? 'stima' : 'totali'} />
             <Metric n="Energia (stima)" v={num(h.kcal)} u="kcal" />
           </div>
           {hint && <p className="hint">{hint}</p>}

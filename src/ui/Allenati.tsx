@@ -40,7 +40,7 @@ export function Allenati() {
       </section>
       {ask && <Dialog title="Come vuoi allenarti?" onClose={() => setAsk(false)}>
         <div className="ways">
-          <button type="button" onClick={() => go('attrezzi')}><Icon n="ble" size={28} /><span><b>Collega l'attrezzo</b>Velocità, cadenza e watt arrivano dalla macchina.</span></button>
+          <button type="button" onClick={() => go('attrezzi')}><Icon n="ble" size={28} /><span><b>Collega l'attrezzo</b>Velocità, ritmo e watt arrivano dalla macchina.</span></button>
           <button type="button" onClick={() => begin('manuale')}><Icon n={choice.kind} size={28} /><span><b>Senza collegamento</b>Segui l'istruttore a ritmo. Tempo, battito e calorie si salvano, la distanza no.</span></button>
           <button type="button" onClick={() => begin('prova')}><Icon n="play" size={28} /><span><b>Prova senza attrezzo</b>L'app simula l'allenamento, per vedere come funziona. Non entra nelle statistiche.</span></button>
         </div></Dialog>}

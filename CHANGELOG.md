@@ -1,5 +1,9 @@
 # Novità
 
+## 0.1.5 (27 dicembre 2026)
+
+- Al posto di "Cadenza, rpm" si legge "Pedalate/min" ("Passi/min" sull'ellittica e sul tapis roulant, "Colpi/min" al vogatore). Accanto al conteggio complessivo c'è scritto "totali".
+
 ## 0.1.4 (27 dicembre 2026)
 
 - Mappa del percorso durante l'allenamento: il giro visto dall'alto, la parte già fatta, il punto in cui sei, il numero del giro e i chilometri. Toccandola si ingrandisce e mostra anche le salite. Con le riprese reali c'è il profilo delle altezze.

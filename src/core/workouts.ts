@@ -54,7 +54,7 @@ const column = (profile: string, title: string, summary: string, cue: string, le
   blocks: levels.map((level, i): Block => ({ phase: i === 0 ? 'riscaldamento' : i === levels.length - 1 ? 'defaticamento' : level >= 0.8 ? 'spinta' : level >= 0.5 ? 'ritmo' : 'recupero', seconds: 75, level, effort: 0.4 + 0.5 * level, ...(i === 0 ? { cue } : {}) })),
 });
 export const PROFILES: Workout[] = [
-  column('P2', 'Steps', 'Gradoni: la resistenza sale a scalini e poi ridiscende.', 'Si sale a gradoni. Tieni la stessa cadenza a ogni scalino.', [0.3, 0.3, 0.45, 0.45, 0.6, 0.6, 0.8, 0.8, 1, 1, 0.8, 0.8, 0.6, 0.6, 0.45, 0.3]),
+  column('P2', 'Steps', 'Gradoni: la resistenza sale a scalini e poi ridiscende.', 'Si sale a gradoni. Tieni lo stesso ritmo a ogni scalino.', [0.3, 0.3, 0.45, 0.45, 0.6, 0.6, 0.8, 0.8, 1, 1, 0.8, 0.8, 0.6, 0.6, 0.45, 0.3]),
   column('P3', 'Hill', 'Una sola collina: si sale fino a metà, poi si scende.', 'Una collina sola. La cima è a metà strada.', [0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95, 1, 0.95, 0.85, 0.75, 0.6, 0.5, 0.4, 0.3]),
   column('P4', 'Rolling', 'Saliscendi: tre dossi, con un tratto facile tra uno e l\'altro.', 'Saliscendi. Spingi sui dossi e respira nelle discese.', [0.3, 0.5, 0.8, 0.5, 0.35, 0.6, 0.9, 0.6, 0.35, 0.6, 1, 0.6, 0.35, 0.55, 0.4, 0.3]),
   column('P5', 'Valley', 'Una valle: duro all\'inizio e alla fine, facile in mezzo.', 'Si parte e si arriva in alto. In mezzo c\'è la valle per recuperare.', [0.4, 0.8, 1, 0.85, 0.7, 0.55, 0.4, 0.35, 0.35, 0.45, 0.6, 0.75, 0.9, 1, 0.6, 0.3]),
@@ -70,7 +70,7 @@ export const WORKOUTS: Workout[] = [
     { phase: 'ritmo', seconds: m(4), effort: 0.66, cue: 'Un filo in più. Guarda avanti, non lo schermo.' }, cool(2)] },
   { id: 'fondo-dolce', title: 'Fondo dolce', summary: 'Venticinque minuti regolari per costruire la base.', difficulty: 'base', kinds: MACHINE_KINDS, blocks: [
     warm(4), { phase: 'ritmo', seconds: m(8), effort: 0.64, cue: 'Ritmo costante: è qui che si costruisce la resistenza.' },
-    { phase: 'ritmo', seconds: m(9), effort: 0.68, cue: 'Tieni la stessa cadenza, respira con la pancia.' }, cool(4)] },
+    { phase: 'ritmo', seconds: m(9), effort: 0.68, cue: 'Tieni lo stesso ritmo, respira con la pancia.' }, cool(4)] },
   { id: 'onde', title: 'Onde', summary: 'Sei cambi di passo brevi, con recuperi pieni.', difficulty: 'base', kinds: MACHINE_KINDS, blocks: [
     warm(4), ...rep(6, (i) => [
       { phase: 'spinta', seconds: 60, effort: 0.85, cadence: 1.05, cue: `${count[i]} onda: sali per un minuto.` },
