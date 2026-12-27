@@ -94,7 +94,7 @@ export function locateOnTrack(k: Track, d: number) {
 }
 export function youtubeId(text: string): string | undefined {
   const s = text.trim(); if (/^[\w-]{11}$/.test(s)) return s;
-  try { const u = new URL(s), h = u.hostname.replace(/^(www|m|music)\./, ''); const id = h === 'youtu.be' ? u.pathname.slice(1) : h === 'youtube.com' || h === 'youtube-nocookie.com' ? u.searchParams.get('v') ?? u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/)?.[1] : undefined; return id && /^[\w-]{11}$/.test(id.slice(0, 11)) && id.length === 11 ? id : undefined; } catch { return undefined; }
+  try { const u = new URL(/^https?:/i.test(s) ? s : `https://${s}`), h = u.hostname.replace(/^(www|m|music)\./, ''); const id = h === 'youtu.be' ? u.pathname.slice(1) : h === 'youtube.com' || h === 'youtube-nocookie.com' ? u.searchParams.get('v') ?? u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/)?.[1] : undefined; return id && /^[\w-]{11}$/.test(id.slice(0, 11)) && id.length === 11 ? id : undefined; } catch { return undefined; }
 }
 
 const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };

@@ -49,8 +49,8 @@ import org.json.JSONObject;
 @SuppressLint("MissingPermission") // asked for in scan(); a refusal surfaces as SecurityException and is reported
 class Bridge {
     private static final UUID CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
-    private static final int ASK = 11;
-    private static final long CONNECT_MS = 20_000, STEP_MS = 8_000, MTU_MS = 2_500;
+    private static final int ASK = 11, GATT_AUTH_FAIL = 137;
+    private static final long CONNECT_MS = 20_000, STEP_MS = 8_000, MTU_MS = 2_500, PAIR_MS = 60_000;
 
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -224,7 +224,7 @@ class Bridge {
     private class Link extends BluetoothGattCallback {
         final String address;
         BluetoothGatt gatt;
-        boolean ready, closed, asked;
+        boolean ready, closed, asked, retried;
         JSONObject pending;
         final Runnable late = () -> { if (!ready) lost("Il dispositivo non risponde."); else finish("Il dispositivo non risponde.", null); };
         final Runnable discover = this::discover;
@@ -275,7 +275,14 @@ class Bridge {
             BluetoothGattCharacteristic c = s == null ? null : s.getCharacteristic(UUID.fromString(q.getString("char")));
             if (c == null) { fail(q, "Il dispositivo non offre questa funzione."); return; }
             pending = q;
-            main.postDelayed(late, STEP_MS);
+            retried = false;
+            start(q, c);
+        }
+
+        /** Reading or subscribing may first ask the person to confirm the pairing on the watch, so it may take a minute. */
+        private void start(JSONObject q, BluetoothGattCharacteristic c) throws JSONException {
+            main.removeCallbacks(late);
+            main.postDelayed(late, "write".equals(q.getString("op")) ? STEP_MS : PAIR_MS);
             boolean started;
             switch (q.getString("op")) {
                 case "read": started = gatt.readCharacteristic(c); break;
@@ -349,7 +356,28 @@ class Bridge {
         @Override
         public void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) { done(status, null); }
 
-        private void done(int status, String value) { main.post(() -> finish(status == BluetoothGatt.GATT_SUCCESS ? null : "Il dispositivo ha rifiutato la richiesta.", value)); }
+        private void done(int status, String value) {
+            main.post(() -> {
+                boolean locked = status == BluetoothGatt.GATT_INSUFFICIENT_AUTHENTICATION || status == BluetoothGatt.GATT_INSUFFICIENT_ENCRYPTION || status == GATT_AUTH_FAIL;
+                if (locked && !retried && pending != null) { retried = true; pair(0); return; }
+                finish(status == BluetoothGatt.GATT_SUCCESS ? null : "Il dispositivo ha rifiutato la richiesta.", value);
+            });
+        }
+
+        /** Waits for the pairing, then repeats the operation that needed it. */
+        private void pair(int waited) {
+            if (closed || pending == null) return;
+            BluetoothDevice d = gatt.getDevice();
+            int state = d.getBondState();
+            if (state == BluetoothDevice.BOND_NONE && (waited > 2 || (waited == 0 && !d.createBond()))) { finish("L'abbinamento non è stato confermato.", null); return; }
+            if (state != BluetoothDevice.BOND_BONDED) { main.postDelayed(() -> pair(waited + 1), 1000); return; }
+            JSONObject q = pending;
+            try {
+                BluetoothGattService s = gatt.getService(UUID.fromString(q.getString("service")));
+                if (s == null) { finish("Il dispositivo non offre questa funzione.", null); return; }
+                start(q, s.getCharacteristic(UUID.fromString(q.getString("char"))));
+            } catch (JSONException e) { finish("Richiesta non valida.", null); }
+        }
 
         @Override
         @SuppressWarnings("deprecation")
@@ -390,9 +418,8 @@ class Bridge {
 
     void hush() { if (tts != null) tts.stop(); }
 
-    /** The page was replaced: nothing it opened may survive it. */
+    /** The page was replaced or reloaded: nothing it opened may survive it. */
     void reset() {
-        page = null;
         waitingScan = null;
         stopScan();
         for (Link l : new java.util.ArrayList<>(links.values())) l.close("Collegamento chiuso.");
@@ -401,5 +428,5 @@ class Bridge {
         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    void close() { reset(); if (tts != null) tts.shutdown(); tts = null; }
+    void close() { reset(); page = null; if (tts != null) tts.shutdown(); tts = null; }
 }

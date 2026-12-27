@@ -57,7 +57,7 @@ describe('FTMS', () => {
 });
 
 describe('iConsole+', () => {
-  const status = [0xf0, 0xb2, 1, 1, 6, 31, 1, 86, 1, 53, 1, 12, 1, 43, 2, 33, 12, 6, 9];
+  const status = [0xf0, 0xb2, 1, 1, 6, 31, 1, 86, 1, 53, 1, 12, 1, 43, 2, 33, 12, 6, 9, 2];
   const full = [...status, status.reduce((a, b) => (a + b) & 255, 0)];
   it('reads a status packet split in two, after noise', () => {
     const r = new IconsoleReader();
@@ -65,6 +65,7 @@ describe('iConsole+', () => {
     const [p] = r.push(dv(...full.slice(7)));
     expect(parseStatus(p, 'elliptical')).toEqual({ speedKmh: 8.5, cadence: 104, kcal: 42, power: 110.5, resistance: 8, heartRate: 132 });
   });
+  it('reads consoles that leave out the last byte, one packet after the other', () => { const s = status.slice(0, -1), p = [...s, s.reduce((a, b) => (a + b) & 255, 0)], r = new IconsoleReader(); expect([...r.push(dv(...p, ...p)), ...r.push(dv(...p))].length).toBe(3); });
   it('drops packets with a wrong checksum', () => { const r = new IconsoleReader(); expect(r.push(dv(...full.slice(0, -1), 0))).toEqual([]); });
   it('builds the known commands', () => {
     expect([...iconsole.hello()]).toEqual([0xf0, 0xa0, 1, 1, 0x92]); expect([...iconsole.level(12)]).toEqual([0xf0, 0xa6, 1, 1, 13, 0xa5]);

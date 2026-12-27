@@ -13,15 +13,17 @@ let db: Promise<IDBDatabase> | undefined;
 const open = () => (db ??= new Promise((res, rej) => {
   const r = indexedDB.open('mytraining', 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('sessions', { keyPath: 'id' }); r.result.createObjectStore('films', { keyPath: 'film.id' }); };
-  r.onsuccess = () => res(r.result);
+  // Browsers may close the database of an app left in the background: the next call then opens it again.
+  r.onsuccess = () => { r.result.onclose = () => { db = undefined; }; res(r.result); };
   r.onerror = () => { db = undefined; rej(r.error); };
 }));
 async function run<T>(name: 'sessions' | 'films', mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const d = await open();
-  return new Promise((res, rej) => { const t = d.transaction(name, mode), q = f(t.objectStore(name)); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+  const start = async () => (await open()).transaction(name, mode);
+  const t = await start().catch(() => { db = undefined; return start(); });
+  return new Promise((res, rej) => { const q = f(t.objectStore(name)); t.oncomplete = () => res(q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
 }
 export const sessions = {
-  all: async () => (await run<SessionRecord[]>('sessions', 'readonly', (s) => s.getAll())).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
+  all: async () => (await run<SessionRecord[]>('sessions', 'readonly', (s) => s.getAll())).filter((s) => typeof s?.startedAt === 'string').sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
   put: (r: SessionRecord) => run('sessions', 'readwrite', (s) => s.put(r)),
   remove: (id: string) => run('sessions', 'readwrite', (s) => s.delete(id)),
 };

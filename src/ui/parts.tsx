@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { duration, PHASE_LABEL, type Workout } from '../core/workouts';
 import { clock } from './format';
 import { Icon } from './icons';
@@ -19,11 +19,22 @@ export function Strip({ w, at, tone = 'ink' }: { w: Workout; at?: number; tone?:
 export function Choices<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: { id: T; label: ReactNode; name?: string }[]; onPick(v: T): void }) {
   return <div className="choices" role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.id} type="button" role="radio" aria-checked={o.id === value} aria-label={o.name} onClick={() => onPick(o.id)}>{o.label}</button>)}</div>;
 }
+/** Deletes only at the second press, within a few seconds. */
+export function Delete({ label, icon, onDelete }: { label: string; icon?: boolean; onDelete(): void }) {
+  const [sure, setSure] = useState(false);
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 5000); return () => clearTimeout(t); }, [sure]);
+  return <button type="button" className={`${icon && !sure ? 'icon' : ''} ${sure ? 'danger' : ''}`} aria-label={sure ? `Conferma: ${label}` : label} onClick={() => (sure ? onDelete() : setSure(true))}>{(!icon || !sure) && <Icon n="bin" size={20} />}{sure ? 'Elimina davvero?' : icon ? null : 'Elimina'}</button>;
+}
 export const Switch = ({ on, set, children }: { on: boolean; set(v: boolean): void; children: ReactNode }) => <button type="button" role="switch" aria-checked={on} className="switch" onClick={() => set(!on)}><span>{children}</span><i /></button>;
 
 export function Dialog({ title, onClose, children, wide }: { title: string; onClose(): void; children: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); (d.querySelector<HTMLElement>('.dialog-in > :not(header) :is(button, input)') ?? d).focus({ preventScroll: true }); return () => d.close(); }, []);
+  useEffect(() => {
+    const d = ref.current!, from = document.activeElement as HTMLElement | null; if (!d.open) d.showModal();
+    (d.querySelector<HTMLElement>('.dialog-in > :not(header) :is(button.main, .ways button)') ?? d.querySelector<HTMLElement>('header button'))?.focus({ preventScroll: true });
+    // The dialog has already left the page when it closes, so the browser cannot give the focus back by itself.
+    return () => { d.close(); setTimeout(() => { if (from?.isConnected && (!document.activeElement || document.activeElement === document.body)) from.focus({ preventScroll: true }); }); };
+  }, []);
   return (
     <dialog ref={ref} className={wide ? 'wide' : ''} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onClick={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-in"><header><h2>{title}</h2><button type="button" className="icon" aria-label="Chiudi" onClick={onClose}><Icon n="close" /></button></header>{children}</div>

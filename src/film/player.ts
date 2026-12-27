@@ -6,7 +6,8 @@ export interface FilmPlayer { drive(metres: number, kmh: number): void; dispose(
 
 class FilePlayer implements FilmPlayer {
   private busy = false;
-  constructor(private v: HTMLVideoElement, private url: string, private film: Film) {}
+  private refused = 0;
+  constructor(private v: HTMLVideoElement, private url: string, private film: Film, private blocked: () => void) {}
   drive(metres: number, kmh: number) {
     const v = this.v, at = locateOnTrack(this.film.track, metres), ahead = v.currentTime - at.t;
     if (v.seeking || v.readyState < 2) return;
@@ -16,7 +17,7 @@ class FilePlayer implements FilmPlayer {
     // Small errors are absorbed by playing slightly faster or slower, which nobody sees; jumping would be visible.
     const rate = Math.max(0.2, Math.min(4, want * (1 - Math.max(-0.35, Math.min(0.35, ahead * 0.3)))));
     if (Math.abs(rate - v.playbackRate) > 0.02) { try { v.playbackRate = rate; } catch { v.playbackRate = Math.max(0.5, Math.min(2, rate)); } }
-    if (v.paused && !this.busy) { this.busy = true; v.play().catch(() => undefined).finally(() => { this.busy = false; }); }
+    if (v.paused && !this.busy) { this.busy = true; v.play().then(() => { this.refused = 0; }, (e: Error) => { if (e.name === 'NotAllowedError' && ++this.refused === 5) this.blocked(); }).finally(() => { this.busy = false; }); }
   }
   dispose() { this.v.pause(); this.v.removeAttribute('src'); this.v.load(); this.v.remove(); URL.revokeObjectURL(this.url); }
 }
@@ -45,7 +46,7 @@ class YoutubePlayer implements FilmPlayer {
   dispose() { this.p.destroy(); }
 }
 
-export async function openFilm(film: Film, host: HTMLElement, onError: (m: string) => void): Promise<FilmPlayer> {
+export async function openFilm(film: Film, host: HTMLElement, onError: (m: string) => void, onBlocked: (play: () => void) => void): Promise<FilmPlayer> {
   if (film.youtube) {
     const yt = await youtubeApi(), el = document.createElement('div'); host.append(el);
     return new Promise((ok) => {
@@ -57,5 +58,5 @@ export async function openFilm(film: Film, host: HTMLElement, onError: (m: strin
   const v = document.createElement('video'), url = URL.createObjectURL(blob);
   v.muted = true; v.playsInline = true; v.preload = 'auto'; v.disableRemotePlayback = true; v.setAttribute('aria-label', film.title); v.src = url;
   v.onerror = () => onError('Il video si è interrotto: il dispositivo non riesce a leggerlo.'); host.append(v);
-  return new FilePlayer(v, url, film);
+  return new FilePlayer(v, url, film, () => onBlocked(() => void v.play().catch(() => undefined)));
 }

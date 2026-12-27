@@ -23,7 +23,7 @@ export function checkPack(raw: unknown): LevelPack {
     if (!Array.isArray(w.blocks) || !w.blocks.length || w.blocks.length > 200) fail(`${n}.blocks: servono da 1 a 200 blocchi.`);
     const blocks = (w.blocks as Record<string, unknown>[]).map((b, j): Block => {
       const q = `${n}.blocks[${j}]`;
-      if (!b || typeof b !== 'object' || !(String(b.phase) in PHASE_LABEL)) fail(`${q}.phase: valori ammessi ${Object.keys(PHASE_LABEL).join(', ')}.`);
+      if (!b || typeof b !== 'object' || !Object.hasOwn(PHASE_LABEL, String(b.phase))) fail(`${q}.phase: valori ammessi ${Object.keys(PHASE_LABEL).join(', ')}.`);
       return {
         phase: b.phase as Block['phase'], seconds: num(b.seconds, `${q}.seconds`, 5, 7200), effort: num(b.effort, `${q}.effort`, 0.2, 1.6),
         ...(b.cadence === undefined ? {} : { cadence: num(b.cadence, `${q}.cadence`, 0.5, 1.5) }),

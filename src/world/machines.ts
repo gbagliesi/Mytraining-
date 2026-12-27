@@ -138,7 +138,7 @@ export function spinBike(d: Dims, color: number): Rig {
 function console3d(p: Vec, w: number, h: number, tilt: number) {
   const g = new THREE.Group(), c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d')!;
   x.fillStyle = '#0c1114'; x.fillRect(0, 0, 256, 160); x.fillStyle = '#ff6a45'; for (let i = 0; i < 22; i++) { const k = 18 + 44 * Math.abs(Math.sin(i * 0.7)); x.fillRect(16 + i * 10.4, 140 - k, 7, k); } x.fillStyle = '#f4f3ef'; x.font = '700 46px sans-serif'; x.fillText('24:16', 16, 58);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.CanvasTexture(c); t.userData = { own: true }; t.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, h * 0.88), new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: 1.1, roughness: 0.25 })); s.rotation.y = Math.PI; s.position.z = -0.0135;
   g.add(box(w, h, 0.022, V(0, 0, 0), mat.black(), 0.01), s); g.position.copy(p); g.rotation.x = -tilt; return g;
 }
@@ -202,7 +202,7 @@ export function ellipticalMachine(d: Dims, color: number): Rig {
 export function treadmill(d: Dims, color: number): Rig & { deck: number } {
   const g = new THREE.Group(), fr = mat.black(), ac = mat.frame(color), deck = 0.2;
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d')!; x.fillStyle = '#1a1b1d'; x.fillRect(0, 0, 64, 256); for (let i = 0; i < 2600; i++) { x.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; x.fillRect(Math.random() * 64, Math.random() * 256, 1, 1); } x.fillStyle = 'rgba(255,255,255,.09)'; x.fillRect(0, 0, 64, 2);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.colorSpace = THREE.SRGBColorSpace;
+  const t = new THREE.CanvasTexture(c); t.userData = { own: true }; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.colorSpace = THREE.SRGBColorSpace;
   const belt = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 1.62).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 })); belt.position.y = deck; belt.receiveShadow = true;
   g.add(belt, box(0.78, 0.1, 1.72, V(0, deck - 0.055, 0), fr, 0.03), box(0.86, 0.17, 0.42, V(0, deck - 0.03, 0.95), ac, 0.05));
   for (const s of [1, -1]) { g.add(box(0.105, 0.03, 1.72, V(s * 0.335, deck + 0.006, 0), new THREE.MeshStandardMaterial({ color: 0x8d9296, metalness: 0.7, roughness: 0.4 }), 0.01), curve([V(s * 0.4, deck, 0.9), V(s * 0.41, deck + 0.7, 0.8), V(s * 0.4, deck + d.hipHeight * 1.12, 0.62)], 0.036, fr), curve([V(s * 0.4, deck + d.hipHeight * 1.12, 0.62), V(s * 0.38, deck + d.hipHeight * 1.13, 0.4), V(s * 0.37, deck + d.hipHeight * 1.08, 0.16)], 0.021, fr)); }
@@ -217,7 +217,7 @@ function stroke(phase: number) {
 }
 function rowPose(seatY: number, footX: number, foot: Vec, handX: number, handle: (z: number, s: ReturnType<typeof stroke>) => number, seatAt: (k: number) => number, handZ: (s: ReturnType<typeof stroke>) => number) {
   return (phase: number, _e: number, _t: number, reach: number): Pose => {
-    const s = stroke(phase), lean = mix(0.42, -0.36, s.back), z = seatAt(s.legs), hz = handZ(s), y = handle(hz, s), lift = mix(0.5, 0, smooth(0, 0.35, s.legs));
+    const s = stroke(phase), lean = mix(0.42, -0.36, s.back), z = seatAt(s.legs), hz = handZ(s), y = handle(hz, s), lift = mix(0.3, 0, smooth(0, 0.35, s.legs));
     const ft = (k: number) => foot.clone().add(V(k * footX, 0, 0));
     return {
       hips: V(0, seatY + 0.095, z), pelvis: lean * 0.75, torso: lean + 0.07, head: 0.05 + lean * 0.25, hands: [V(handX, y, hz), V(-handX, y, hz).lerp(V(-0.35, seatY + 0.75, z + 0.4), reach)], handPitch: 0.05 + 0.15 * s.arms, handRoll: 0.0,
@@ -237,7 +237,7 @@ export function rowingMachine(d: Dims, color: number): Rig {
   const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.17, 64).rotateZ(Math.PI / 2), fr); cage.position.set(0, 0.42, 1.02); g.add(cage, new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.02, 12, 64).rotateY(Math.PI / 2).translate(0, 0.42, 1.02), ac));
   g.add(tube(V(0, 0.6, 0.95), V(0, 1.08, 0.72), 0.017, fr), console3d(V(0, 1.12, 0.7), 0.26, 0.19, -0.15));
   const seat = new THREE.Group(); seat.add(box(0.26, 0.05, 0.25, V(0, 0, 0), fr, 0.022)); g.add(seat);
-  for (const s of [1, -1]) { const p = box(0.12, 0.022, 0.32, V(s * 0.105, 0.3, G.footZ + 0.05), ac, 0.01); p.rotation.x = -0.75; g.add(p); }
+  for (const s of [1, -1]) { const p = box(0.12, 0.022, 0.32, V(s * 0.105, 0.278, G.footZ + 0.07), ac, 0.01); p.rotation.x = -0.75; g.add(p); }
   const handle = new THREE.Group(); handle.add(tube(V(-0.25, 0, 0), V(0.25, 0, 0), 0.0165, new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.8 }))); g.add(handle);
   const cord = tube(V(0, 0, 0), V(0, 1, 0), 0.0045, mat.steel()); g.add(cord); finish(g);
   const hy = (z: number) => seatY + mix(0.34, 0.42, clamp((0.6 - z) / 1.2));
@@ -258,25 +258,27 @@ export function scull(d: Dims, color: number): Rig {
   g.add(box(0.05, 0.02, 1.35, V(0.07, 0.12, -0.25), mat.steel(), 0.004), box(0.05, 0.02, 1.35, V(-0.07, 0.12, -0.25), mat.steel(), 0.004)); for (const s of [1, -1]) g.add(box(0.02, 0.06, 1.95, V(s * 0.155, 0.14, -0.2), wood, 0.006));
   const seat = box(0.25, 0.035, 0.22, V(0, 0, 0), bl, 0.014); g.add(seat);
   for (const s of [1, -1]) { const q = box(0.1, 0.02, 0.29, V(s * 0.07, 0.17, G.footZ + 0.05), bl, 0.008); q.rotation.x = -0.72; g.add(q); }
-  const lockZ = -0.12, lock = (s: number) => V(s * 0.8, 0.3, lockZ), oars = [1, -1].map((s) => {
-    g.add(tube(V(s * 0.15, 0.16, 0.2), lock(s).add(V(0, -0.04, 0)), 0.012, bl), tube(V(s * 0.15, 0.16, -0.42), lock(s).add(V(0, -0.04, 0)), 0.012, bl), tube(lock(s).add(V(0, -0.05, 0)), lock(s).add(V(0, 0.05, 0)), 0.009, mat.steel()));
+  const lockZ = 0.1, lock = (s: number) => V(s * 0.8, 0.3, lockZ), oars = [1, -1].map((s) => {
+    g.add(tube(V(s * 0.15, 0.16, lockZ + 0.3), lock(s).add(V(0, -0.04, 0)), 0.012, bl), tube(V(s * 0.15, 0.16, lockZ - 0.3), lock(s).add(V(0, -0.04, 0)), 0.012, bl), tube(lock(s).add(V(0, -0.05, 0)), lock(s).add(V(0, 0.05, 0)), 0.009, mat.steel()));
     const o = new THREE.Group(), roll = new THREE.Group(); o.position.copy(lock(s)); o.add(roll); const sh = new THREE.MeshPhysicalMaterial({ color: 0x1a1c1f, roughness: 0.35, clearcoat: 0.6 });
     roll.add(tube(V(-0.72, 0, 0), V(1.62, 0, 0), 0.019, sh, 0.016), tube(V(-0.76, 0, 0), V(-0.62, 0, 0), 0.0185, new THREE.MeshStandardMaterial({ color: 0x2f7d6b, roughness: 0.8 })));
     const bs = new THREE.Shape(); bs.moveTo(0, -0.02); bs.quadraticCurveTo(0.12, -0.12, 0.44, -0.125); bs.lineTo(0.46, 0.1); bs.quadraticCurveTo(0.15, 0.09, 0, 0.02); const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(bs, { depth: 0.006, bevelEnabled: false }), mat.frame(color)); blade.position.x = 1.58; roll.add(blade);
     g.add(o); return { o, roll, s };
   });
   finish(g);
+  // The hands follow the end of the oar, which turns round its lock: wide at the catch, close together in the middle.
+  const GRIP = 0.69, hand = (s: ReturnType<typeof stroke>, side: number, y: number) => { const dy = y - 0.3, dz = clamp(G.handZ(s) + 0.06 - lockZ, -0.6, 0.6); return V(side * (0.8 - Math.sqrt(GRIP * GRIP - dz * dz - dy * dy)), y, lockZ + dz); };
   const handX = 0.17, hy = (_z: number, s: ReturnType<typeof stroke>) => seatY + (s.drive ? 0.33 : 0.245) + 0.02 * Math.sin(s.p * TAU);
   const pose = rowPose(seatY, 0.07, V(0, 0.19 + d.ballUp * 0.6, G.footZ + 0.05), handX, hy, G.seatAt, G.handZ);
   let y = 0.33;
   return {
     object: g,
-    pose: (ph, e, t, r) => { const q = pose(ph, e, t, r); q.hands[0].y = q.hands[1].y = seatY + y; q.grip = 1.05; return q; },
+    pose: (ph, e, t, r) => { const q = pose(ph, e, t, r); const s = stroke(ph), w = q.hands[1].clone(); [1, -1].forEach((k, i) => { q.hands[i].copy(hand(s, k, seatY + y)); q.hands[i].z -= 0.06; }); if (r > 0.01) q.hands[1].lerp(V(-0.35, seatY + 0.75, w.z), r); q.grip = 1.05; return q; },
     update(phase) {
       const s = stroke(phase), k = s.drive ? 1 : 0; y += ((k ? 0.335 : 0.25) - y) * 0.35;
-      const z = G.handZ(s); seat.position.set(0, seatY - 0.02, G.seatAt(s.legs));
+      seat.position.set(0, seatY - 0.02, G.seatAt(s.legs));
       for (const { o, roll, s: side } of oars) {
-        const h = V(side * handX, seatY + y + 0.0, z + 0.06), dir = lock(side).sub(h).normalize();
+        const h = hand(s, side, seatY + y), dir = lock(side).sub(h).normalize();
         o.quaternion.setFromUnitVectors(V(1, 0, 0), dir); roll.rotation.x += ((s.drive ? 0 : Math.PI / 2) - roll.rotation.x) * 0.3;
       }
     },

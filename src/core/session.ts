@@ -40,32 +40,44 @@ export class SessionRecorder {
   zones = [0, 0, 0, 0, 0, 0];
   countEstimated = false;
   points: Point[] = [];
-  live: Required<Pick<Sample, 'speedKmh' | 'cadence' | 'power'>> & Sample = { speedKmh: 0, cadence: 0, power: 0 };
+  /** Latest reading, completed where it can be. Power stays undefined when the machine does not send it. */
+  live: Required<Pick<Sample, 'speedKmh' | 'cadence'>> & Sample = { speedKmh: 0, cadence: 0 };
   private sum = { p: 0, pt: 0, h: 0, ht: 0, c: 0, ct: 0, on: 0, tt: 0 };
   private max = { p: 0, h: 0 };
   private last: Sample = {};
   private nextPoint = 0;
 
+  /** One id for the whole workout: a recovered copy and the final one are then the same record. */
+  readonly id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   constructor(readonly kind: MachineKind, readonly profile: Profile) {}
 
-  tick(s: Sample, dt: number, opts: { grade?: number; onTarget?: boolean; effort?: number; assumedCadence?: number } = {}) {
+  /** Follows the machine's counters while the clock is stopped, so that what happens in a pause is not added later. */
+  mark(s: Sample) { this.last = { distanceM: s.distanceM ?? this.last.distanceM, steps: s.steps ?? this.last.steps }; }
+
+  /** `assumed` is what a person without a connected machine is taken to be doing: it feeds the estimates of steps and energy, never distance or power. */
+  tick(s: Sample, dt: number, opts: { grade?: number; onTarget?: boolean; effort?: number; assumed?: Sample } = {}) {
     if (dt <= 0) return;
     const grade = this.kind === 'treadmill' ? s.incline ?? opts.grade ?? 0 : opts.grade ?? 0;
     const speed = s.speedKmh ?? (s.power !== undefined ? speedFromPower(s.power, grade, this.profile.weightKg) : 0);
     let cadence = s.cadence;
     // Without a connected machine the person follows the programme by feel: steps are then an estimate from its rhythm.
-    if (cadence === undefined && opts.assumedCadence) { cadence = opts.assumedCadence; this.countEstimated = true; }
+    if (cadence === undefined && opts.assumed?.cadence) { cadence = opts.assumed.cadence; this.countEstimated = true; }
     if (cadence === undefined && this.kind === 'treadmill') { cadence = stepCadence(speed, this.profile.heightCm); if (s.steps === undefined && speed > 0.5) this.countEstimated = true; }
-    this.live = { ...s, speedKmh: speed, cadence: cadence ?? 0, power: s.power ?? 0 };
+    this.live = { ...s, speedKmh: speed, cadence: cadence ?? 0 };
     this.seconds += dt;
 
     const metres = delta(s.distanceM, this.last.distanceM) ?? (speed / 3.6) * dt;
     this.distanceM += metres;
-    if (grade > 0) this.climbM += (metres * grade) / 100;
+    // Bikes often report the speed of a flat road whatever the programme's slope: the climb must agree with the watts instead.
+    // Rowing has no slope, and an elliptical's counts only if the machine reports it.
+    const slope = this.kind === 'rower' ? 0 : this.kind === 'elliptical' ? s.incline ?? 0 : grade, ridden = this.kind === 'bike' && s.power !== undefined ? Math.min(metres, (speedFromPower(s.power, grade, this.profile.weightKg) / 3.6) * dt) : metres;
+    if (slope > 0) this.climbM += (ridden * slope) / 100;
     // A bike has no step counter: one pedal stroke per crank turn.
     this.count += delta(s.steps, this.last.steps) ?? ((cadence ?? 0) / 60) * dt;
-    this.kcal += (kcalPerMinute(this.kind, { ...s, speedKmh: speed, cadence, incline: grade }, this.profile) / 60) * dt;
-    this.last = { distanceM: s.distanceM ?? this.last.distanceM, steps: s.steps ?? this.last.steps };
+    // A heart sensor says more than an assumption; without one, the energy is that of the programme.
+    const known: Sample = opts.assumed ? (s.heartRate && s.heartRate > 90 ? { heartRate: s.heartRate, cadence } : opts.assumed) : { ...s, speedKmh: s.speedKmh ?? (s.power !== undefined ? speed : undefined), cadence, incline: grade };
+    this.kcal += (kcalPerMinute(this.kind, known, this.profile) / 60) * dt;
+    this.mark(s);
 
     if (s.power !== undefined) { this.sum.p += s.power * dt; this.sum.pt += dt; this.max.p = Math.max(this.max.p, s.power); }
     if (s.heartRate) { this.sum.h += s.heartRate * dt; this.sum.ht += dt; this.max.h = Math.max(this.max.h, s.heartRate); }
@@ -94,7 +106,7 @@ export class SessionRecorder {
   finish(meta: Pick<SessionRecord, 'title' | 'scene' | 'source' | 'completed' | 'startedAt'> & { workoutId?: string }): SessionRecord {
     const a = this.averages;
     return {
-      ...meta, id: `${Date.parse(meta.startedAt).toString(36)}${Math.random().toString(36).slice(2, 6)}`, kind: this.kind,
+      ...meta, id: this.id, kind: this.kind,
       seconds: Math.round(this.seconds), distanceM: Math.round(this.distanceM), climbM: Math.round(this.climbM), count: Math.round(this.count),
       countEstimated: this.countEstimated, kcal: Math.round(this.kcal), avgPower: Math.round(a.power), maxPower: Math.round(this.max.p),
       avgHr: Math.round(a.hr), maxHr: this.max.h, avgCadence: Math.round(a.cadence), avgSpeed: r1(a.speed), zones: this.zones.map(Math.round),
@@ -114,6 +126,6 @@ function delta(now?: number, before?: number) {
 /** Garmin TCX, readable by Strava, Garmin Connect and TrainingPeaks. */
 export function toTcx(s: SessionRecord): string {
   const t0 = Date.parse(s.startedAt), sport = s.kind === 'bike' ? 'Biking' : s.kind === 'treadmill' ? 'Running' : 'Other';
-  const pts = s.points.map((p) => `<Trackpoint><Time>${new Date(t0 + p.t * 1000).toISOString()}</Time><DistanceMeters>${p.d}</DistanceMeters>${p.h ? `<HeartRateBpm><Value>${p.h}</Value></HeartRateBpm>` : ''}${s.kind === 'bike' ? `<Cadence>${Math.min(254, p.c)}</Cadence>` : ''}<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>${(p.v / 3.6).toFixed(2)}</Speed>${p.w ? `<Watts>${p.w}</Watts>` : ''}</TPX></Extensions></Trackpoint>`).join('');
+  const pts = s.points.map((p) => `<Trackpoint><Time>${new Date(t0 + p.t * 1000).toISOString()}</Time><DistanceMeters>${p.d}</DistanceMeters>${p.h ? `<HeartRateBpm><Value>${p.h}</Value></HeartRateBpm>` : ''}${s.kind === 'bike' && s.source !== 'manuale' ? `<Cadence>${Math.min(254, p.c)}</Cadence>` : ''}<Extensions><TPX xmlns="http://www.garmin.com/xmlschemas/ActivityExtension/v2"><Speed>${(p.v / 3.6).toFixed(2)}</Speed>${p.w ? `<Watts>${p.w}</Watts>` : ''}</TPX></Extensions></Trackpoint>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?><TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities><Activity Sport="${sport}"><Id>${s.startedAt}</Id><Lap StartTime="${s.startedAt}"><TotalTimeSeconds>${s.seconds}</TotalTimeSeconds><DistanceMeters>${s.distanceM}</DistanceMeters><Calories>${s.kcal}</Calories>${s.avgHr ? `<AverageHeartRateBpm><Value>${s.avgHr}</Value></AverageHeartRateBpm><MaximumHeartRateBpm><Value>${s.maxHr}</Value></MaximumHeartRateBpm>` : ''}<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>${pts}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`;
 }

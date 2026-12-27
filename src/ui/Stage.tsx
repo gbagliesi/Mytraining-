@@ -36,5 +36,5 @@ export function Stage({ scene, kind, view, profile, place, titled, active, onFai
     return () => { dead = true; };
   }, [world, scene, kind, profile.avatar, profile.coach]);
   useEffect(() => { world?.setView(view); if (world) world.lift = titled ? 0.13 : 0; }, [world, view, titled]);
-  return <div className={`stage stage-${place}`} data-ready={ready || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}><canvas key={`${profile.quality}`} ref={canvas} />{!ready && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
+  return <div className={`stage stage-${place}`} data-ready={ready || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}><canvas key={`${profile.quality}-${lost}`} ref={canvas} />{!ready && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
 }

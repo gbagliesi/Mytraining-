@@ -3,7 +3,7 @@ import { useApp } from '../app/store';
 import { addYoutube, importFilm, listFilms, removeFilm } from '../film/library';
 import { minutes, num, pickFiles } from './format';
 import { Icon } from './icons';
-import { Dialog } from './parts';
+import { Delete, Dialog } from './parts';
 
 export function FilmDialog({ onClose }: { onClose(): void }) {
   const { films, setFilms, choose, choice } = useApp(), [busy, setBusy] = useState(''), [error, setError] = useState(''), [link, setLink] = useState(''), [title, setTitle] = useState(''), [kmh, setKmh] = useState(20);
@@ -28,7 +28,7 @@ export function FilmDialog({ onClose }: { onClose(): void }) {
             <button className="main" disabled={!!busy}>Aggiungi il video</button></form></section>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {films.length > 0 && <ul className="rows">{films.map((f) => <li key={f.id}><Icon n="film" /><span><b>{f.title}</b>{f.youtube ? 'YouTube' : `${minutes(f.seconds)}, ${num(f.track.metres / 1000, 1)} km${f.track.climb ? `, ${f.track.climb} m di salita` : ''}${f.tracked ? '' : ', senza tracciato'}${f.size ? `, ${num(f.size / 1e9, 1)} GB` : ''}`}</span><button type="button" className="icon" aria-label={`Elimina ${f.title}`} onClick={async () => { if (choice.filmId === f.id) choose({ filmId: undefined }); await removeFilm(f.id); setFilms(await listFilms()); }}><Icon n="bin" /></button></li>)}</ul>}
+      {films.length > 0 && <ul className="rows">{films.map((f) => <li key={f.id}><Icon n="film" /><span><b>{f.title}</b>{f.youtube ? 'YouTube' : `${minutes(f.seconds)}, ${num(f.track.metres / 1000, 1)} km${f.track.climb ? `, ${f.track.climb} m di salita` : ''}${f.tracked ? '' : ', senza tracciato'}${f.size ? `, ${num(f.size / 1e9, 1)} GB` : ''}`}</span><Delete icon label={`Elimina ${f.title}`} onDelete={async () => { if (choice.filmId === f.id) choose({ filmId: undefined }); await removeFilm(f.id); setFilms(await listFilms()); }} /></li>)}</ul>}
     </Dialog>
   );
 }

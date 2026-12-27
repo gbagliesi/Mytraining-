@@ -11,10 +11,10 @@ const VIDEO = /\.(mp4|m4v|mov|webm|mkv)$/i;
 
 /** Accepts a ZIP bundle, or a video with its GPX and XML picked together. */
 export async function importFilm(files: File[], note: (s: string) => void): Promise<Film> {
-  let parts: { name: string; blob(): Promise<Blob> }[] = [];
+  let parts: { name: string; blob(limit?: number): Promise<Blob> }[] = [];
   for (const f of files) parts = parts.concat(/\.zip$/i.test(f.name) ? await readZip(f) : [{ name: f.name, blob: async () => f }]);
   parts = parts.filter((p) => !/(^|\/)(__MACOSX|\._)/.test(p.name));
-  const text = async (p?: { blob(): Promise<Blob> }) => { if (!p) return undefined; const b = await p.blob(); if (b.size > 80e6) throw new Error('Il tracciato è troppo grande.'); return b.text(); };
+  const text = async (p?: { blob(limit?: number): Promise<Blob> }) => { if (!p) return undefined; const b = await p.blob(80e6); if (b.size > 80e6) throw new Error('Il tracciato è troppo grande.'); return b.text(); };
   let route: ReturnType<typeof parseRouteXml> | undefined;
   for (const p of parts.filter((q) => /\.xml$/i.test(q.name))) { try { route = parseRouteXml((await text(p))!); break; } catch { /* another XML in the bundle */ } }
   const videos = parts.filter((p) => VIDEO.test(p.name)), video = (route && videos.find((p) => base(p.name) === base(route.video))) ?? videos.find((p) => !/trailer|preview/i.test(p.name));

@@ -9,8 +9,12 @@ export interface MachineLink {
   capabilities: Capabilities;
   /** Asks the machine for new targets. Only what it supports is sent. */
   apply(t: Targets): Promise<void>;
-  /** Called on pause, end and disconnection. */
+  /** Called when a workout begins or resumes, before the machine sends any movement. */
+  start(): Promise<void>;
+  /** Called on pause and at the end: brings the machine back to neutral. The link stays usable. */
   release(): Promise<void>;
+  /** Called once, when the connection is gone or about to go: stops any background work. */
+  close(): void;
 }
 
 /** A machine driver. Built-in ones are code; installable ones are JSON descriptors turned into this shape. */

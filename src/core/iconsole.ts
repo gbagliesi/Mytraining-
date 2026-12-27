@@ -19,19 +19,18 @@ export const iconsole = {
 /** Reassembles packets split across notifications and drops the ones whose checksum is wrong. */
 export class IconsoleReader {
   private buf: number[] = [];
-  /** Total length of a packet by reply kind. */
-  private static LEN: Record<number, number> = { 0xb0: 5, 0xb1: 6, 0xb2: 20, 0xb3: 6, 0xb4: 15, 0xb5: 6, 0xb6: 6, 0xb7: 5 };
+  /** Total length of a packet by reply kind. The status ends with a run/stop byte that some consoles leave out. */
+  private static LEN: Record<number, number[]> = { 0xb0: [5], 0xb1: [6], 0xb2: [21, 20], 0xb3: [6], 0xb4: [15], 0xb5: [6], 0xb6: [6], 0xb7: [5] };
   push(dv: DataView): number[][] {
     for (let i = 0; i < dv.byteLength; i++) this.buf.push(dv.getUint8(i));
     const out: number[][] = [];
     for (;;) {
       while (this.buf.length && this.buf[0] !== 0xf0) this.buf.shift();
       if (this.buf.length < 2) break;
-      const n = IconsoleReader.LEN[this.buf[1]];
-      if (!n) { this.buf.shift(); continue; }
-      if (this.buf.length < n) break;
-      const p = this.buf.slice(0, n);
-      if (p.slice(0, -1).reduce((x, y) => (x + y) & 255, 0) === p[n - 1]) { out.push(p); this.buf.splice(0, n); } else this.buf.shift();
+      const lengths = IconsoleReader.LEN[this.buf[1]];
+      if (!lengths) { this.buf.shift(); continue; }
+      const n = lengths.find((k) => this.buf.length >= k && this.buf.slice(0, k - 1).reduce((x, y) => (x + y) & 255, 0) === this.buf[k - 1]);
+      if (n) out.push(this.buf.splice(0, n)); else if (this.buf.length < lengths[0]) break; else this.buf.shift();
     }
     return out;
   }

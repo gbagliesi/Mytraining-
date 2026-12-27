@@ -1,5 +1,5 @@
 /** Reads a ZIP without unpacking it in memory: route bundles hold videos of several gigabytes. */
-export interface ZipEntry { name: string; size: number; blob(): Promise<Blob> }
+export interface ZipEntry { name: string; size: number; /** Fails above `limit` bytes, so that a crafted file cannot fill the memory. */ blob(limit?: number): Promise<Blob> }
 
 export async function readZip(file: Blob): Promise<ZipEntry[]> {
   const view = async (from: number, to: number) => new DataView(await file.slice(from, to).arrayBuffer());
@@ -30,13 +30,14 @@ export async function readZip(file: Blob): Promise<ZipEntry[]> {
     }
     p += 46 + n + x + c;
     if (name.endsWith('/')) continue;
-    out.push({ name, size: full, async blob() {
+    out.push({ name, size: full, async blob(limit = Infinity) {
       if (flags & 1) throw new Error('Il file ZIP è protetto da password.');
       const h = await view(head, head + 30); if (h.byteLength < 30 || h.getUint32(0, true) !== 0x04034b50) throw bad();
       const from = head + 30 + h.getUint16(26, true) + h.getUint16(28, true), body = file.slice(from, from + packed);
-      if (method === 0) return body;
+      if (method === 0) { if (body.size > limit) throw new Error('Il file ZIP contiene un file troppo grande.'); return body; }
       if (method !== 8) throw new Error('Compressione del file ZIP non supportata.');
-      return new Response(body.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      let n = 0; const guard = new TransformStream<Uint8Array, Uint8Array>({ transform(c, out) { n += c.byteLength; if (n > limit) out.error(new Error('Il file ZIP contiene un file troppo grande.')); else out.enqueue(c); } });
+      return new Response(body.stream().pipeThrough(new DecompressionStream('deflate-raw')).pipeThrough(guard)).blob();
     } });
   }
   return out;

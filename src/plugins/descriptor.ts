@@ -46,7 +46,7 @@ export function checkDescriptor(raw: unknown): MachineDescriptor {
   const chars = (v: unknown, n: string) => { const o = obj(v, n); return { service: uuid(o.service, `${n}.service`), characteristic: uuid(o.characteristic, `${n}.characteristic`) }; };
   const field = (v: unknown, n: string): FieldSpec => {
     const o = obj(v, n);
-    if (!(typeof o.type === 'string' && o.type in TYPES)) fail(`${n}.type: valori ammessi ${Object.keys(TYPES).join(', ')}.`);
+    if (!(typeof o.type === 'string' && Object.hasOwn(TYPES, o.type))) fail(`${n}.type: valori ammessi ${Object.keys(TYPES).join(', ')}.`);
     return { offset: num(o.offset, `${n}.offset`, 0, 511), type: o.type as FieldType, scale: o.scale === undefined ? 1 : num(o.scale, `${n}.scale`, -1e6, 1e6), add: o.add === undefined ? 0 : num(o.add, `${n}.add`, -1e6, 1e6) };
   };
   if (!MACHINE_KINDS.includes(d.kind as MachineKind)) fail(`kind: valori ammessi ${MACHINE_KINDS.join(', ')}.`);
@@ -68,12 +68,17 @@ export function checkDescriptor(raw: unknown): MachineDescriptor {
       if (!(COMMANDS as readonly string[]).includes(k)) fail(`commands: "${k}" sconosciuto.`);
       const o = obj(c[k], `commands.${k}`), bytes = text(o.bytes, `commands.${k}.bytes`, 200);
       if (bytes.split('{v}').length !== 2 || !HEX.test(bytes.replace('{v}', '00').trim())) fail(`commands.${k}.bytes: usa byte esadecimali e un solo {v}.`);
-      if (!(typeof o.type === 'string' && o.type in TYPES)) fail(`commands.${k}.type non valido.`);
+      if (!(typeof o.type === 'string' && Object.hasOwn(TYPES, o.type))) fail(`commands.${k}.type non valido.`);
       if (o.checksum !== undefined && o.checksum !== 'sum8' && o.checksum !== 'xor8') fail(`commands.${k}.checksum: valori ammessi sum8, xor8.`);
       const min = num(o.min, `commands.${k}.min`, -100, 5000), max = num(o.max, `commands.${k}.max`, -100, 5000);
       if (max <= min) fail(`commands.${k}: max deve superare min.`);
       commands[k as (typeof COMMANDS)[number]] = { bytes, type: o.type as FieldType, scale: o.scale === undefined ? 1 : num(o.scale, 'scale', 1e-6, 1e6), min, max, checksum: o.checksum as CommandSpec['checksum'] };
     }
+  }
+  // The app never moves a treadmill belt, and a file downloaded from somewhere must not either: only the slope is allowed.
+  if (d.kind === 'treadmill') {
+    if (init.length || Object.keys(commands).some((k) => k !== 'incline')) fail('Per un tapis roulant un plugin può comandare solo la pendenza (incline), senza init.');
+    if (write && /^(0000)?2ad9/.test(String(write.characteristic).toLowerCase())) fail('Per un tapis roulant un plugin non può scrivere sul controllo standard della macchina.');
   }
   if ((init.length || Object.keys(commands).length) && !write) fail('write: serve per usare init o commands.');
   return {
@@ -131,11 +136,13 @@ export function pluginFrom(d: MachineDescriptor): MachinePlugin {
         async apply(t: Targets) {
           const key = JSON.stringify(t);
           if (key === sent) return;
-          sent = key;
           if (c.power && t.power !== undefined) await send('power', t.power);
           else if (c.resistance && t.resistance !== undefined) await send('resistance', c.resistance.min + (c.resistance.max - c.resistance.min) * t.resistance);
           if (c.incline && t.incline !== undefined) await send('incline', t.incline);
+          sent = key;
         },
+        async start() { /* nothing to prepare */ },
+        close() { /* no background work */ },
         async release() { sent = ''; if (c.incline) await send('incline', 0); },
       };
     },

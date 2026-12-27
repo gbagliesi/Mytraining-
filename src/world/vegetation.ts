@@ -20,6 +20,7 @@ const WIND = /* glsl */ `
 export class Vegetation {
   readonly group = new THREE.Group();
   private trees: Tree[] = [];
+  private cells!: THREE.InstancedBufferAttribute;
   private near: { leaves: THREE.InstancedMesh; branches: THREE.InstancedMesh }[] = [];
   private seen = new THREE.Vector3(1e9, 0, 0);
   private chunks = new Map<number, THREE.InstancedMesh[]>();
@@ -33,7 +34,8 @@ export class Vegetation {
     await Promise.all([v.loadTrees(), v.loadGround()]);
     return v;
   }
-  private constructor(private def: OutdoorDef, private detail: number) { this.chunkCount = Math.round((def.radius(0) * Math.PI * 2) / CHUNK); }
+  private around: number;
+  private constructor(private def: OutdoorDef, private detail: number) { this.around = detail < 0.3 ? Math.ceil(REACH * 0.6) : REACH; this.chunkCount = Math.round((def.radius(0) * Math.PI * 2) / CHUNK); }
 
   private plant(detail: number) {
     const { def } = this, r = rng(77), T = def.trees, want = Math.round(T.count * mix(0.55, 1, detail)), v = new THREE.Vector3();
@@ -56,7 +58,7 @@ export class Vegetation {
     g.index = q.index; for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, q.getAttribute(k));
     const pos = new Float32Array(n * 4), cell = new Float32Array(n * 4), r = rng(3);
     this.trees.forEach((t, i) => { const c = atlas[SPECIES[t.sp]]; pos.set([t.x, t.y, t.z, c.size * t.s], i * 4); cell.set([c.x, c.y, r(), reach(t.sp)], i * 4); });
-    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4)); g.setAttribute('iCell', new THREE.InstancedBufferAttribute(cell, 4)); g.instanceCount = n;
+    g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4)); this.cells = new THREE.InstancedBufferAttribute(cell, 4); g.setAttribute('iCell', this.cells); g.instanceCount = n;
     const m = new THREE.MeshStandardMaterial({ map: tex.atlas, roughness: 1, envMapIntensity: 0.9, alphaTest: 0.42, side: THREE.DoubleSide, alphaToCoverage: true });
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec4 iCell; varying float vRnd; varying float vUp; varying float vFar;')
@@ -98,7 +100,7 @@ export class Vegetation {
           };
         }
         breathe(m);
-        const mesh = new THREE.InstancedMesh(geo, m, MAX_NEAR); mesh.count = 0; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); return mesh;
+        const mesh = new THREE.InstancedMesh(geo, m, MAX_NEAR); mesh.count = 0; mesh.castShadow = part === 'branches' || this.detail > 0.3; mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); return mesh;
       });
       this.near.push({ branches, leaves });
     }
@@ -120,13 +122,13 @@ export class Vegetation {
             s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vG;')
               .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
               .replace('#include <begin_vertex>', `#include <begin_vertex>\n vG = clamp(position.y / ${b.max.y.toFixed(2)}, 0.0, 1.0); ${WIND}
-                float fadeD = distance(instanceMatrix[3].xyz, cameraPosition); transformed *= 1.0 - smoothstep(${(CHUNK * REACH * 0.62).toFixed(1)}, ${(CHUNK * REACH * 0.92).toFixed(1)}, fadeD);
+                float fadeD = distance(instanceMatrix[3].xyz, cameraPosition); transformed *= 1.0 - smoothstep(${(CHUNK * this.around * 0.62).toFixed(1)}, ${(CHUNK * this.around * 0.92).toFixed(1)}, fadeD);
                 transformed.xz += vec2(0.7, 0.45) * sway * 0.10 * vG * vG;`);
             s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vG;')
               .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(0.55 + 0.5 * dot(diffuseColor.rgb, vec3(0.333))) * mix(0.7, 1.7, vG);')
               .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
           };
-        } else if (names[i].startsWith('rock')) m.color.set(D.terrain.rockTint);
+        } else if (names[i].startsWith('rock')) { m.color.set(D.terrain.rockTint).multiplyScalar(D.id === 'costa' ? 4 : 2); m.metalness = 0; m.metalnessMap = null; }
         breathe(m);
         const size = grass ? G.height / b.max.y : names[i].startsWith('rock') ? 0.32 / (b.max.y - b.min.y) : 0.4 / 1.7;
         this.kinds.push({ name: names[i], geo, mat: m, scale: size, count: Math.round((grass ? 900 * G.density : names[i].startsWith('rock') ? 4 : 9) * k) });
@@ -157,16 +159,17 @@ export class Vegetation {
   /** Call every frame with the camera position; work happens only when it has moved enough. `budget` limits new chunks per call. */
   update(cam: THREE.Vector3, budget = 1) {
     const at = Math.floor(((Math.atan2(cam.z, cam.x) + Math.PI * 2) % (Math.PI * 2)) / ((Math.PI * 2) / this.chunkCount)), wanted = new Set<number>();
-    for (let i = 0; i <= REACH; i++) for (const s of [1, -1]) wanted.add((at + i * s + this.chunkCount) % this.chunkCount);
+    for (let i = 0; i <= this.around; i++) for (const s of [1, -1]) wanted.add((at + i * s + this.chunkCount) % this.chunkCount);
     for (const [k, set] of this.chunks) if (!wanted.has(k)) { set.forEach((m) => m.removeFromParent()); this.chunks.delete(k); this.pool.push(set); }
     for (const k of wanted) if (!this.chunks.has(k)) { if (budget-- <= 0) break; this.fillChunk(k); }
 
     if (cam.distanceToSquared(this.seen) < 9) return;
     this.seen.copy(cam);
-    const o = new THREE.Object3D(), counts = SPECIES.map(() => 0), limit = Math.round(mix(8, MAX_NEAR, this.detail));
-    const close = this.trees.map((t) => [(t.x - cam.x) ** 2 + (t.z - cam.z) ** 2, t] as const).filter(([d, t]) => d < reach(t.sp) ** 2).sort((a, b) => a[0] - b[0]);
-    for (const [, t] of close) {
-      const i = counts[t.sp]; if (i >= limit) continue; counts[t.sp]++;
+    const o = new THREE.Object3D(), counts = SPECIES.map(() => 0), limit = Math.round(mix(3, MAX_NEAR, this.detail ** 1.5));
+    const close = this.trees.map((t, k) => [(t.x - cam.x) ** 2 + (t.z - cam.z) ** 2, t, k] as const).filter(([d, t]) => d < reach(t.sp) ** 2).sort((a, b) => a[0] - b[0]);
+    // A tree that gets no full model keeps its picture, however close it is.
+    for (const [, t, k] of close) {
+      const i = counts[t.sp], full = i < limit, w = full ? reach(t.sp) : -1000; if (this.cells.getW(k) !== w) { this.cells.setW(k, w); this.cells.needsUpdate = true; } if (!full) continue; counts[t.sp]++;
       o.position.set(t.x, t.y, t.z); o.rotation.y = t.rot; o.scale.setScalar(t.s); o.updateMatrix(); this.near[t.sp].leaves.setMatrixAt(i, o.matrix); this.near[t.sp].branches.setMatrixAt(i, o.matrix);
     }
     this.near.forEach((n, i) => { for (const m of [n.leaves, n.branches]) { m.count = counts[i]; m.visible = counts[i] > 0; m.instanceMatrix.needsUpdate = true; } });

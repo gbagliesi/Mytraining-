@@ -34,7 +34,7 @@ export function nativeTransport(native: Native, open: OpenChooser): BleTransport
     available: () => true,
     request: (filters, _optional) => new Promise<BleDevice>((ok, no) => {
       const seen = new Map<string, Found & { fits: boolean }>(); let drawn = 0, timer: ReturnType<typeof setTimeout> | undefined, over = false;
-      const draw = () => { timer = undefined; drawn = Date.now(); if (!over) chooser.show([...seen.values()].filter((d) => d.fits && (d.name || !filters.length)).sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.rssi - a.rssi)); };
+      const draw = () => { timer = undefined; drawn = Date.now(); if (!over) chooser.show([...seen.values()].filter((d) => d.fits).sort((a, b) => Number(!!b.name) - Number(!!a.name) || b.rssi - a.rssi)); };
       const end = () => { over = true; off(); clearTimeout(timer); chooser.hide(); void native.ask('stopScan').catch(() => undefined); };
       const off = native.on((e) => {
         if (e.event === 'scanFailed') { chooser.show([], 'La ricerca Bluetooth non è partita. Spegni e riaccendi il Bluetooth, poi riprova.'); return; }

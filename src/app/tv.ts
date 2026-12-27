@@ -8,6 +8,8 @@ const FOCUS = 'button:not(:disabled), a[href], input:not(:disabled), select, [ta
 export function installRemote() {
   document.documentElement.classList.toggle('tv', isTv);
   if (!isTv) return;
+  // A Stick reports a 960 pixel wide page: this makes the layout the same on every television.
+  document.querySelector('meta[name=viewport]')?.setAttribute('content', 'width=1600');
   document.addEventListener('keydown', (e) => {
     const dir = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key];
     if (!dir) return;
@@ -22,6 +24,9 @@ export function installRemote() {
       const along = dir[0] ? (b.left + b.width / 2 - cx) * dir[0] : (b.top + b.height / 2 - cy) * dir[1], off = dir[0] ? Math.abs(dy) : Math.abs(dx); if (along < 4) continue;
       const v = along + off * 3; if (v < score) { score = v; best = x; }
     }
+    // A long text without controls is read by scrolling, not skipped.
+    const box = now.closest('dialog, .page, .sheet-in');
+    if (dir[1] && box) { const v = box.getBoundingClientRect(), b = best?.getBoundingClientRect(), beyond = !b || (dir[1] > 0 ? b.top > v.bottom : b.bottom < v.top), room = dir[1] > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop; if (room > 8 && beyond && (!best || box.contains(best)) && (!b || Math.abs(dir[1] > 0 ? b.top - v.bottom : v.top - b.bottom) > v.height * 0.4)) { box.scrollBy({ top: dir[1] * v.height * 0.6, behavior: 'smooth' }); return; } }
     if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } // the ring shows where you are
   });
 }

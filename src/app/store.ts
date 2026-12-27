@@ -53,9 +53,9 @@ export const useApp = create<State>((set, get) => ({
   removePack: (id) => { const packs = get().packs.filter((p) => p.id !== id); save('packs', packs.map(stripped)); set({ packs }); },
   removePlugin: (id) => { const plugins = get().plugins.filter((p) => p.id !== id); save('plugins', plugins); hub.setInstalled(plugins); set({ plugins }); },
   sessions: [], ready: false,
-  addSession: async (r) => { set({ sessions: [r, ...get().sessions.filter((x) => x.id !== r.id)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)) }); await db.put(r); },
+  addSession: async (r) => { await db.put(r); set({ sessions: [r, ...get().sessions.filter((x) => x.id !== r.id)].sort((a, b) => b.startedAt.localeCompare(a.startedAt)) }); },
   removeSession: async (id) => { await db.remove(id); set({ sessions: get().sessions.filter((s) => s.id !== id) }); },
-  importSessions: async (list) => { const have = new Set(get().sessions.map((s) => s.id)), fresh = list.filter((s) => !have.has(s.id)); for (const r of fresh) await db.put(r); set({ sessions: [...get().sessions, ...fresh].sort((a, b) => b.startedAt.localeCompare(a.startedAt)) }); return fresh.length; },
+  importSessions: async (list) => { const have = new Set(get().sessions.map((s) => s.id)), fresh = list.filter((s) => !have.has(s.id) && !!have.add(s.id)); for (const r of fresh) await db.put(r); set({ sessions: [...get().sessions, ...fresh].sort((a, b) => b.startedAt.localeCompare(a.startedAt)) }); return fresh.length; },
   films: [], setFilms: (films) => set({ films }),
   hub: { machine: 'off', heart: 'off' },
   start: (run) => set({ run, result: undefined }), stop: () => set({ run: undefined }),
@@ -69,11 +69,20 @@ hub.setInstalled(useApp.getState().plugins);
 export const allWorkouts = (packs: LevelPack[]): Workout[] => [...WORKOUTS, ...packs.flatMap((p) => p.workouts)];
 export const totalXp = (s: SessionRecord[]) => s.reduce((n, r) => n + r.xp, 0);
 
+interface Draft { at: number; record: SessionRecord }
+/** Keeps a copy of the workout under way, for a crash or a dead battery. */
+export const keepDraft = (record: SessionRecord | null) => save('inCorso', record && ({ at: Date.now(), record } satisfies Draft));
+async function recover() {
+  const draft = load<Draft | null>('inCorso', null), r = draft?.record;
+  if (!r?.id || !(r.seconds >= 60)) return;
+  // A fresh copy may belong to a workout still running in another tab, which rewrites it every ten seconds.
+  if (Date.now() - draft!.at < 12_000) { setTimeout(() => { if (load<Draft | null>('inCorso', null)?.at === draft!.at) void recover(); }, 12_000); return; }
+  try { await db.put(r); keepDraft(null); useApp.setState((s) => ({ sessions: [r, ...s.sessions.filter((x) => x.id !== r.id)], toast: 'Ho recuperato l\'allenamento interrotto: lo trovi nelle statistiche.' })); } catch { /* storage refused: the copy stays for the next start */ }
+}
 /** Loads history and closes a workout that a crash or a dead battery left open. */
 export async function boot() {
   void nativeReady.then(() => native && useApp.setState({ hub: { ...hub.state } })); // the page learns whether this device has Bluetooth
-  const open = load<SessionRecord | null>('inCorso', null);
-  if (open?.id && open.seconds >= 60) { save('inCorso', null); try { await db.put(open); useApp.setState({ toast: 'Ho recuperato l\'allenamento interrotto: lo trovi nelle statistiche.' }); } catch { /* storage refused */ } }
+  await recover();
   try { useApp.setState({ sessions: await db.all(), films: await listFilms() }); } catch { useApp.setState({ toast: 'Questo browser non permette di salvare dati: gli allenamenti si perdono alla chiusura.' }); }
   useApp.setState({ ready: true });
   void navigator.storage?.persist?.().catch(() => false);

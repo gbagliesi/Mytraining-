@@ -1,0 +1,12 @@
+# Novità
+
+## 0.1.0 (27 dicembre 2026)
+
+Prima versione funzionante.
+
+- Scenari 3D Costa, Lago alpino e Studio, con istruttore, per cyclette, tapis roulant, ellittica e vogatore.
+- Riprese reali: ZIP di Van Gestel, video propri con GPX, YouTube.
+- Bluetooth: macchine FTMS, iConsole+, sensori di potenza, velocità, cadenza e corsa, battito.
+- Programmi, livelli installabili, plugin per le macchine, statistiche, copia dei dati.
+- PWA che funziona senza rete, modalità TV e app per Fire TV Stick.
+- Revisione critica prima della pubblicazione, con le correzioni che ne sono uscite: sicurezza del tapis roulant, ricollegamento Bluetooth, calcoli, memoria grafica, leggibilità.

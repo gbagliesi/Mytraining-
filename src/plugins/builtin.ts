@@ -23,6 +23,8 @@ class FtmsLink implements MachineLink {
   private pending?: { op: number; done: (code: number) => void };
   private sent = '';
   private owned = false;
+  /** Commands go one after the other. A pause raises `era`, and whatever was still waiting from before it is dropped. */
+  private line: Promise<unknown> = Promise.resolve(); private era = 0;
   constructor(private g: Gatt, readonly kind: MachineKind) {}
 
   async init() {
@@ -55,29 +57,37 @@ class FtmsLink implements MachineLink {
     return code === 1;
   }
 
-  async apply(t: Targets) {
+  private next<T>(f: () => Promise<T>): Promise<T> { const p = this.line.then(f, f); this.line = p.catch(() => undefined); return p; }
+
+  /** Rejects when the machine refuses, so that the caller can try again later. */
+  apply(t: Targets) { const era = this.era; return this.next(() => this.drive(t, () => era === this.era)); }
+  private async drive(t: Targets, current: () => boolean) {
     const c = this.capabilities, key = JSON.stringify(t);
-    if (key === this.sent || !Object.values(c).some(Boolean)) return;
+    if (!current() || key === this.sent || !Object.values(c).some(Boolean)) return;
     if (!this.owned) this.owned = await this.command(control.request());
-    if (!this.owned) return;
+    if (!current()) return;
+    if (!this.owned) throw new Error('La macchina non accetta comandi.');
+    for (const data of this.commands(t)) { if (!(await this.command(data))) throw new Error('Comando rifiutato.'); if (!current()) return; }
     this.sent = key;
+  }
+  private commands(t: Targets): Uint8Array[] {
+    const c = this.capabilities, incline = () => (c.incline && t.incline !== undefined ? [control.incline(fit(t.incline, this.ranges.incline!))] : []);
     if (this.kind === 'treadmill') {
       // The belt speed is never raised by the app: the person sets it on the machine. Only the slope is driven.
-      if (c.incline && t.incline !== undefined) await this.command(control.incline(fit(t.incline, this.ranges.incline!)));
-      return;
+      return incline();
     }
-    if (c.power && t.power !== undefined) { await this.command(control.power(fit(t.power, this.ranges.power!))); return; }
-    if (c.simulation && t.incline !== undefined) { await this.command(control.simulation(t.incline)); return; }
-    if (c.resistance && t.resistance !== undefined) {
-      const r = this.ranges.resistance!;
-      await this.command(control.resistance(fit(r.min + (r.max - r.min) * t.resistance, r)));
-    }
-    if (c.incline && t.incline !== undefined) await this.command(control.incline(fit(t.incline, this.ranges.incline!)));
+    if (c.power && t.power !== undefined) return [control.power(fit(t.power, this.ranges.power!))];
+    if (c.resistance && t.resistance !== undefined) { const r = this.ranges.resistance!; return [control.resistance(fit(r.min + (r.max - r.min) * t.resistance, r)), ...incline()]; }
+    if (c.simulation && t.incline !== undefined) return [control.simulation(t.incline)];
+    return incline();
   }
 
-  async release() {
-    if (!this.owned) return;
+  async start() { /* the person starts the machine */ }
+  close() { this.era++; }
+  release() { this.era++; return this.next(() => this.neutral()); }
+  private async neutral() {
     this.sent = '';
+    if (!this.owned) return;
     if (this.capabilities.incline) await this.command(control.incline(Math.max(0, this.ranges.incline!.min)));
     if (this.capabilities.simulation) await this.command(control.simulation(0));
     this.owned = false;
@@ -106,7 +116,7 @@ function readOnly(p: Omit<MachinePlugin, 'builtin' | 'version' | 'matches' | 'op
     async open(g, kind, emit) {
       const parse = parser();
       await g.subscribe(service, char, (dv) => emit(parse(dv)));
-      return { kind, capabilities: { ...NO_CONTROL }, apply: async () => {}, release: async () => {} };
+      return { kind, capabilities: { ...NO_CONTROL }, apply: async () => {}, start: async () => {}, release: async () => {}, close: () => {} };
     },
   };
 }

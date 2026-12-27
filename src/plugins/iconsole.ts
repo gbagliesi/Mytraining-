@@ -12,7 +12,7 @@ export const iconsolePlugin: MachinePlugin = {
   id: 'skandika.iconsole', name: 'skandika Ares e iConsole+', version: '0.1.0', builtin: true,
   description: 'Per l\'ellittica skandika Ares e le altre macchine che usano l\'app iConsole+. Da verificare sulla macchina vera.',
   kinds: ['elliptical', 'bike', 'rower'],
-  filters: [{ namePrefix: 'iConsole' }, { namePrefix: 'ICONSOLE' }, { namePrefix: 'i-Console' }, { namePrefix: 'skandika' }, { namePrefix: 'Skandika' }, { services: [PORTS[0].service] }],
+  filters: [{ namePrefix: 'iConsole' }, { namePrefix: 'ICONSOLE' }, { namePrefix: 'i-Console' }, { namePrefix: 'I-CONSOLE' }, { namePrefix: 'I-Console' }, { namePrefix: 'skandika' }, { namePrefix: 'Skandika' }, { services: [PORTS[0].service] }],
   services: PORTS.map((p) => p.service),
   async matches(g) { for (const p of PORTS) if (await g.has(p.service, p.notify)) return /console|skandika/i.test(g.name) || p === PORTS[0]; return false; },
   async open(g, kind, emit) {
@@ -33,7 +33,7 @@ export const iconsolePlugin: MachinePlugin = {
     void (async () => {
       let failures = 0;
       while (alive) {
-        try { await send(iconsole.status()); failures = 0; } catch { if (++failures > 6) alive = false; }
+        try { await send(iconsole.status()); failures = 0; } catch { if (++failures > 20) alive = false; }
         await pause(500);
       }
     })();
@@ -42,9 +42,11 @@ export const iconsolePlugin: MachinePlugin = {
       async apply(t) {
         if (t.resistance === undefined || performance.now() - answered > 4000) return;
         const level = Math.max(1, Math.min(max, Math.round(1 + (max - 1) * t.resistance)));
-        if (level !== sent) { sent = level; await send(iconsole.level(level)); }
+        if (level !== sent) { await send(iconsole.level(level)); sent = level; }
       },
-      async release() { if (!alive) return; alive = false; await send(iconsole.run(false)); },
+      async start() { sent = -1; if (alive) await send(iconsole.run(true)); },
+      async release() { sent = -1; if (alive) await send(iconsole.run(false)); },
+      close() { alive = false; },
     };
   },
 };

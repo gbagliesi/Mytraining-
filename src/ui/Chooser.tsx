@@ -15,7 +15,7 @@ export function Chooser() {
   const now = useChooser((s) => s.now), open = !!now, [late, setLate] = useState(false);
   useEffect(() => { setLate(false); if (!open) return; const t = setTimeout(() => setLate(true), 12_000); return () => clearTimeout(t); }, [open]);
   const any = !!now?.list.length;
-  useEffect(() => { if (any && document.activeElement?.matches('[data-cancel]')) document.querySelector<HTMLElement>('dialog[open] .ways button')?.focus(); }, [any]); // on a remote, OK should pick, not cancel
+  useEffect(() => { if (any && document.activeElement?.matches('[data-cancel], dialog header button')) document.querySelector<HTMLElement>('dialog[open] .ways button')?.focus(); }, [any]); // on a remote, OK should pick, not cancel
   if (!now) return null;
   return (
     <Dialog title="Scegli il dispositivo" onClose={now.cancel}>

@@ -14,5 +14,6 @@ export function installBack() {
   (window as unknown as { mytrainingBack: () => boolean }).mytrainingBack = goBack; // called by the Fire TV app
   const guard = () => history.pushState({ guard: true }, '');
   if (!history.state?.guard) guard();
+  useApp.subscribe((s, old) => { if (s.run && !old.run && !history.state?.guard) guard(); });
   window.addEventListener('popstate', () => { if (goBack()) guard(); else history.back(); });
 }

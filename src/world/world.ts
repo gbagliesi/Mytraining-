@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { compact } from './compact';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -9,7 +10,7 @@ import { loadTextures } from './assets';
 import { air, installFog, Sky } from './atmosphere';
 import { Human } from './human';
 import { indoorRig, outdoorRig, type Rig } from './machines';
-import { clamp, mix } from './noise';
+import { clamp, mix, smooth } from './noise';
 import { heightAt, Route } from './route';
 import { OUTDOOR, type OutdoorDef, type SceneId } from './scenes';
 import { Studio } from './studio';
@@ -28,6 +29,8 @@ const TIERS: Record<Tier, { ratio: number; samples: number; shadow: number; deta
   tv: { ratio: 1, samples: 0, shadow: 512, detail: 0.25, bloom: false },
 };
 const SPAN = 30;
+/** Beyond this many pixels nobody sees the difference, and a large iPad would run out of memory. */
+const MAX_PIXELS = 3.5e6;
 
 /** AgX keeps highlights natural but flat; this adds back contrast and colour, as a colourist would. */
 function installGrade() {
@@ -56,11 +59,12 @@ export class World {
   private orbit = { yaw: 0, pitch: 0, idle: 0, held: false };
   private pos = new THREE.Vector3(); private target = new THREE.Vector3(); private snap = true;
   private time = 0; private slow = 0; private fast = 0; private speed = 0; private cadence = 0; private effort = 0.5; private reach = 0; private reachGoal = 0; private speaking = 0; private glance = 0;
+  private grace = 5; private mean = 1 / 60; private tried?: { ratio: number; mean: number }; private capped = false; private failed = { ratio: Infinity, at: -1e9 }; private clock = 0;
   private cleanup: (() => void)[] = []; private ticket = 0;
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Profile['quality'], tv = false) {
     installFog(); installGrade();
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }));
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.info.autoReset = false; // several passes make one frame
     this.auto = quality === 'auto';
     const weak = (navigator.hardwareConcurrency ?? 4) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
     this.tier = quality === 'auto' ? (tv ? 'tv' : weak ? 'media' : 'alta') : quality;
@@ -92,7 +96,7 @@ export class World {
       this.envTarget = sky.environment(this.renderer); S.environment = this.envTarget.texture; S.environmentIntensity = def.env;
       S.fog = new THREE.FogExp2(def.sky.horizon, def.fog);
       const road = new Route(def); this.route = water ? new Route(def, (a) => def.rowOffset(a), true) : road;
-      S.add(buildTerrain(def, tex, mix(0.6, 1, detail)), buildRoad(def, tex, road.length), buildRoadside(def, tex), veg!.group); if (def.id === 'costa') S.add(farIslands());
+      S.add(buildTerrain(def, tex, this.tier === 'tv' ? 0.4 : mix(0.6, 1, detail)), buildRoad(def, tex, road.length), buildRoadside(def, tex), veg!.group); if (def.id === 'costa') S.add(farIslands());
       this.sun.color.set(def.sun.color); this.sun.intensity = def.sun.intensity; this.renderer.toneMappingExposure = def.exposure;
     } else {
       air.uFogOn.value = 0; const st = (this.studio = new Studio(this.renderer, tex)); S.add(st.group); S.environment = st.environment; S.environmentIntensity = 0.26; S.fog = new THREE.FogExp2(0x15181b, 0.012); S.background = new THREE.Color(0x0c0e10);
@@ -105,20 +109,22 @@ export class World {
       if (def && o.kind === 'bike') human.wearHelmet(color);
       root.add(human.root); if (rig) root.add(rig.object);
       if (rig && !rig.pose) human.root.position.y = (rig as { deck?: number }).deck ?? 0;
+      if (rig) compact(rig.object, (k) => { rig.update(k, k * 3, 0.5); });
       S.add(root); return { human, rig, root, phase: ahead * 0.13, side, ahead, perTurn: o.kind === 'elliptical' ? 120 : 60 };
     };
     const wide = water ? 7 : def ? def.roadHalf * 0.42 : 0;
     this.me = make(me, 0xe4482e, wide, 0); this.coach = make(coach, 0x20707a, water ? -1.5 : def ? -def.roadHalf * 0.3 : 0, water ? 4 : 2.1);
+    if (this.tier === 'tv') for (const a of [this.me, this.coach]) a.human.model.traverse((x) => { const q = x as THREE.Mesh; if (q.isMesh && (q.geometry.boundingSphere ?? (q.geometry.computeBoundingSphere(), q.geometry.boundingSphere!)).radius < 0.2) q.castShadow = false; }); // eyes, hair and the like
     // Without multisampling, coverage would draw the pale fringe of every leaf as a solid pixel.
     if (!TIERS[this.tier].samples) S.traverse((x) => { const m = (x as THREE.Mesh).material; for (const y of Array.isArray(m) ? m : m ? [m] : []) if (y.alphaToCoverage) { y.alphaToCoverage = false; y.alphaTest = 0.5; y.needsUpdate = true; } });
     this.snap = true; this.time = 0; this.place(0);
     if (veg) for (let i = 0; i < 3; i++) veg.update(this.camera.position, 20);
-    await this.renderer.compileAsync(S, this.camera); progress(1);
+    await this.renderer.compileAsync(S, this.camera); this.grace = 5; progress(1);
   }
 
   private clear() {
-    this.veg?.dispose(); this.me?.human.dispose(); this.coach?.human.dispose(); this.envTarget?.dispose(); this.sky?.material.dispose();
-    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x.dispose()); } });
+    this.veg?.dispose(); this.studio?.dispose(); this.me?.human.dispose(); this.coach?.human.dispose(); this.envTarget?.dispose(); this.sky?.material.dispose();
+    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh) { m.geometry.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => { const t = (x as THREE.MeshStandardMaterial).map; if (t?.userData.own) t.dispose(); x.dispose(); }); } });
     this.scene.clear(); this.scene.background = null; this.def = this.route = this.veg = this.studio = this.sky = this.envTarget = undefined;
   }
 
@@ -132,7 +138,7 @@ export class World {
     this.distance += (this.speed / 3.6) * dt; this.speaking = Math.max(0, this.speaking - dt);
     this.reach += (this.reachGoal - this.reach) * (1 - Math.exp(-dt * 5)); if (this.reachGoal && this.speaking <= 0) this.reachGoal = 0;
     this.place(dt); this.studio?.update(this.distance, this.effort); this.veg?.update(this.camera.position);
-    this.composer.render(dt);
+    this.renderer.info.reset(); this.composer.render(dt);
   }
 
   private place(dt: number) {
@@ -147,7 +153,7 @@ export class World {
         route.at(travel, a.side, a.root.position); a.root.rotation.set(0, 0, 0); a.root.rotation.order = 'YXZ';
         const h = route.heading(travel), turn = Math.atan2(Math.sin(route.heading(travel + 5) - h), Math.cos(route.heading(travel + 5) - h));
         const water = route.onWater; a.root.rotation.y = h + (water ? Math.PI : 0); a.root.rotation.x = water ? 0.006 * Math.sin(this.time * 1.1) : pose ? -route.pitch(travel) : 0;
-        if (water) { a.root.position.y = 0.02 + 0.03 * Math.sin(this.time * 1.4 + a.side); a.root.rotation.z = 0.012 * Math.sin(this.time * 0.9 + a.side); } else if (pose) a.root.rotation.z = -clamp((this.speed / 3.6) ** 2 * (turn / 5) / 9.81, -0.3, 0.3);
+        if (water) { const p = a.root.position, w = this.def!.water.waves * smooth(0, 6, -heightAt(this.def!, p.x, p.z)); p.y = 0.03 + w * (0.16 * Math.sin(p.x * 0.16 + this.time * 1.1) + 0.12 * Math.sin(p.z * 0.23 - this.time * 1.35 + p.x * 0.05)); /* the same waves as the water shader */ a.root.rotation.z = 0.012 * Math.sin(this.time * 0.9 + a.side); } else if (pose) a.root.rotation.z = -clamp((this.speed / 3.6) ** 2 * (turn / 5) / 9.81, -0.3, 0.3);
       } else { a.root.position.set(0, isCoach ? 0.14 : 0, isCoach ? 0 : 4.1); a.root.rotation.y = isCoach ? 0 : Math.PI; }
       a.root.updateMatrixWorld(true);
       a.rig?.update(a.phase, base, this.effort);
@@ -181,7 +187,7 @@ export class World {
         const mid = co.root.position.clone().add(me.root.position).multiplyScalar(0.5);
         if (v === 'inseguimento') { centre = at(water ? 1.5 : 2.2, water ? -2 : -0.35, 1.18, new THREE.Vector3()); r = (tall ? 6.6 * slim : 6.4) * k; yaw = Math.PI - 0.16; e = 0.13; }
         else if (v === 'fianco') { centre = mid.setY(mid.y + 1.0); r = (tall ? 5.6 * slim : 4.9) * k; yaw = -1.95; e = 0.07; }
-        else { centre = co.root.position.clone(); centre.y += 1.12; r = (tall ? 4.4 : 3.5) * (water ? 1.6 : 1); yaw = 0.5; e = 0.05; }
+        else { centre = co.root.position.clone(); centre.y += 1.12; r = (tall ? 4.4 : 3.5) * (water ? 1.6 : 1); yaw = water ? 0.5 + Math.PI : 0.5; e = 0.05; } // rowers face backwards
         yaw += heading - o.yaw; e = clamp(e + o.pitch, -0.08, 1.2);
         want.set(centre.x + Math.sin(yaw) * Math.cos(e) * r, centre.y + Math.sin(e) * r, centre.z + Math.cos(yaw) * Math.cos(e) * r); look.copy(centre);
       }
@@ -206,17 +212,34 @@ export class World {
   setView(v: View) { this.view = v; this.orbit.yaw = this.orbit.pitch = 0; }
   get stats() { return { tier: this.tier, ratio: this.ratio, calls: this.renderer.info.render.calls, triangles: this.renderer.info.render.triangles }; }
 
-  private ceiling() { const t = TIERS[this.tier]; return this.tier === 'tv' ? Math.min(devicePixelRatio * 0.5, 960 / Math.max(480, this.canvas.clientWidth)) : Math.min(devicePixelRatio, t.ratio); }
-  /** Holds frame rate by trading resolution first, before touching anything visible. */
+  private ceiling() {
+    const t = TIERS[this.tier], w = Math.max(320, this.canvas.clientWidth), h = Math.max(200, this.canvas.clientHeight);
+    return this.tier === 'tv' ? Math.min(devicePixelRatio, 960 / Math.max(480, w)) : Math.min(devicePixelRatio, t.ratio, Math.sqrt(MAX_PIXELS / (w * h)));
+  }
+  /**
+   * Holds the frame rate by trading resolution first, then bloom. A resolution that proved too much is not tried again for
+   * five minutes, and a display that never goes above 30 Hz (a tablet saving battery) is recognised instead of fought.
+   */
   private adapt(dt: number) {
-    if (!this.auto || dt > 0.25 || document.hidden) return;
-    if (dt > 1 / 38) { this.slow += dt; this.fast = 0; } else { this.slow = Math.max(0, this.slow - dt * 0.7); if (dt < 1 / 55) this.fast += dt; }
-    const max = this.ceiling(), floor = Math.min(0.75, max * 0.6);
-    if (this.slow > 1.6) { this.slow = 0; if (this.ratio > floor + 0.01) { this.ratio = Math.max(floor, this.ratio * 0.84); this.resize(); } else if (this.bloom.enabled) this.bloom.enabled = false; }
-    else if (this.fast > 25 && this.ratio < max) { this.fast = 0; this.ratio = Math.min(max, this.ratio * 1.1); this.resize(); }
+    this.clock += dt;
+    if (!this.auto || document.hidden || this.grace-- > 0) return;
+    dt = Math.min(dt, 0.25); this.mean += (dt - this.mean) * 0.05;
+    const max = this.ceiling(), floor = Math.min(0.75, max * 0.6), at30 = (v: number) => v > 0.031 && v < 0.0355;
+    if (dt > (this.capped ? 1 / 26 : 1 / 38)) { this.slow += dt; this.fast = 0; } else { this.slow = Math.max(0, this.slow - dt * 0.7); if (dt < (this.capped ? 1 / 28 : 1 / 55)) this.fast += dt; }
+    if (this.capped && this.mean < 1 / 50) { this.capped = false; this.tried = undefined; }
+    if (this.slow > 1.6) {
+      this.slow = 0;
+      if (this.tried && at30(this.tried.mean) && at30(this.mean)) { this.capped = true; this.ratio = this.tried.ratio; this.tried = undefined; this.resize(); return; }
+      if (this.ratio > floor + 0.01) { this.tried = { ratio: this.ratio, mean: this.mean }; this.failed = { ratio: this.ratio, at: this.clock }; this.ratio = Math.max(floor, this.ratio * 0.84); this.resize(); }
+      else if (this.bloom.enabled) { this.bloom.enabled = false; this.failed = { ratio: this.ratio, at: this.clock }; }
+    } else if (this.fast > 25) {
+      this.fast = 0; this.tried = undefined; const wait = this.clock - this.failed.at < 300, top = wait ? Math.min(max, this.failed.ratio * 0.95) : max;
+      if (!this.bloom.enabled && TIERS[this.tier].bloom && !wait) this.bloom.enabled = true;
+      else if (this.ratio * 1.05 < top) { this.ratio = Math.min(top, this.ratio * 1.1); this.resize(); }
+    }
   }
   resize() {
-    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2; this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h);
+    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2; this.ratio = Math.min(this.ratio, this.ceiling()); this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h);
     this.bloom.resolution.set(w / 2, h / 2); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   private controls() {
@@ -224,5 +247,5 @@ export class World {
     const down = (e: PointerEvent) => { o.held = true; x = e.clientX; y = e.clientY; c.setPointerCapture(e.pointerId); }, move = (e: PointerEvent) => { if (!o.held) return; o.yaw -= (e.clientX - x) * 0.006; o.pitch = clamp(o.pitch + (e.clientY - y) * 0.004, -0.25, 1); x = e.clientX; y = e.clientY; o.idle = 0; }, up = () => { o.held = false; o.idle = 0; };
     c.addEventListener('pointerdown', down); c.addEventListener('pointermove', move); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   }
-  dispose() { this.ticket++; this.cleanup.forEach((f) => f()); this.clear(); this.composer.dispose(); this.renderer.dispose(); }
+  dispose() { this.ticket++; this.cleanup.forEach((f) => f()); this.clear(); this.composer.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); } // shared textures keep the renderer reachable: without this every change of quality would keep a whole context
 }
