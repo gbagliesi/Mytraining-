@@ -5,7 +5,7 @@ MODELS = {'island_tree_01': '2k', 'island_tree_02': '2k', 'island_tree_03': '2k'
           'grass_medium_01': '2k', 'grass_medium_02': '2k', 'grass_bermuda_01': '2k', 'dandelion_01': '1k', 'coast_land_rocks_02': '2k', 'namaqualand_boulder_02': '2k', 'namaqualand_boulder_05': '2k', 'rock_07': '2k',
           'fir_sapling_medium': '1k', 'fir_sapling': '1k', 'fir_tree_01': '1k', 'celandine_01': '1k', 'periwinkle_plant': '1k'}
 TEXTURES = {'asphalt_02': '4k', 'clean_asphalt': '4k', 'red_laterite_soil_stones': '2k', 'coast_sand_rocks_02': '4k', 'aerial_grass_rock': '4k', 'medieval_blocks_05': '4k', 'rock_face_03': '4k', 'aerial_rocks_02': '4k',
-            'white_rough_plaster': '2k', 'weathered_brown_planks': '2k', 'dark_wooden_planks': '2k', 'roof_slates_02': '2k', 'grey_roof_tiles_02': '2k', 'clay_roof_tiles_02': '2k', 'stacked_stone_wall': '2k', 'cobblestone_floor_04': '2k', 'leafy_grass': '2k', 'sparse_grass': '2k', 'forrest_ground_01': '2k', 'rock_face': '4k'}
+            'weathered_brown_planks': '2k', 'dark_wooden_planks': '2k', 'roof_slates_02': '2k', 'grey_roof_tiles_02': '2k', 'clay_roof_tiles_02': '2k', 'stacked_stone_wall': '2k', 'cobblestone_floor_04': '2k', 'leafy_grass': '2k', 'sparse_grass': '2k', 'forrest_ground_01': '2k', 'rock_face': '4k'}
 SKIES = {'kloofendal_48d_partly_cloudy_puresky': '8k'}
 def get(url, path, size=None):
     if os.path.exists(path) and (size is None or os.path.getsize(path) == size): return

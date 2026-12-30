@@ -10,4 +10,6 @@ Le strade di Filmata si calcolano con Blender (modulo Python `bpy`), con modelli
 
 `base.py` contiene i mattoni comuni; ogni scena è un file con `build()`. Prova veloce: `--da 700 --a 701 --misura 960x540 --campioni 24`.
 
-Stato (30 dicembre 2026): Sardegna pronta da calcolare; da fare Dolomiti con più paesini e lago Lemano.
+Dati aperti da citare: rilievi Terrain Tiles; foto aeree della Provincia autonoma di Bolzano (ortofoto 2023, CC BY 4.0). `python aeree.py risorse` le scarica (serve per `dolomiti`).
+
+Stato (30 dicembre 2026): Sardegna approvata e in calcolo sul Mac; Dolomiti (`dolomiti.py`, `case.py`) prime immagini; da fare lago Lemano, istruttori realistici.

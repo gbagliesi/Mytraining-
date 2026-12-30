@@ -27,6 +27,15 @@ class Road:
     def __init__(self, length, heading, height, before=2500, after=4000):
         self.t = np.arange(-before, length + after, 1.0); h = heading(self.t); self.h = h
         self.x, self.y = np.cumsum(np.sin(h)), np.cumsum(np.cos(h)); o = np.searchsorted(self.t, 0); self.x -= self.x[o]; self.y -= self.y[o]; self.z = height(self.t)
+    @classmethod
+    def through(cls, points, ground, before=300, after=1500, smoothing=55):
+        """Strada vera: passa vicino ai punti (x, y) dati, con curve ammorbidite e pendenze da strada."""
+        p = np.array(points, float); d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))]); L = d[-1]; u = np.arange(-before, L + after, 1.0); a, b = (p[1] - p[0]) / (d[1]), (p[-1] - p[-2]) / (d[-1] - d[-2])
+        q = np.stack([np.interp(u, d, p[:, k]) + np.minimum(u, 0) * a[k] + np.maximum(u - L, 0) * b[k] for k in (0, 1)], 1); w = np.hanning(2 * smoothing + 1); w /= w.sum(); pad = lambda v: np.convolve(np.pad(v, smoothing, mode='reflect', reflect_type='odd'), w, 'valid')
+        for _ in range(2): q = np.stack([pad(q[:, 0]), pad(q[:, 1])], 1)
+        m = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); t = np.arange(0, m[-1], 1.0); o = cls.__new__(cls); o.x, o.y = np.interp(t, m, q[:, 0]), np.interp(t, m, q[:, 1]); o.h = np.unwrap(np.arctan2(np.gradient(o.x), np.gradient(o.y))); z = ground(o.x, o.y)
+        for _ in range(3): z = pad(z)
+        o.z = z; o.t = t - np.argmin(np.hypot(o.x - p[0, 0], o.y - p[0, 1])); return o
     def at(self, t, s=0.0):
         f = lambda a: np.interp(t, self.t, a); h = f(self.h); return f(self.x) + np.cos(h) * s, f(self.y) - np.sin(h) * s, f(self.z), h
     def near(self, x, y):
@@ -104,6 +113,33 @@ class Mat:
         return self.m
 
 def flat(name, color, rough=0.5, metal=0.0): m = Mat(name); return m.finish(color, rough, Metallic=metal)
+
+class Shape:
+    """Un oggetto fatto di scatole, prismi e solidi di rotazione, ognuno col suo materiale."""
+    def __init__(self): self.v, self.f, self.m, self.uv, self.mats, self.soft = [], [], [], [], [], []
+    def mat(self, m):
+        if m not in self.mats: self.mats.append(m)
+        return self.mats.index(m)
+    def face(self, pts, m, soft=False):
+        i = len(self.v); p = np.array(pts, float); self.v += [tuple(q) for q in p]; self.f.append(tuple(range(i, i + len(p)))); self.m.append(self.mat(m)); self.soft.append(soft)
+        n = np.cross(p[1] - p[0], p[2] - p[0]); n /= np.linalg.norm(n) + 1e-9; e = np.array([-n[1], n[0], 0.0]); e = e / np.linalg.norm(e) if np.linalg.norm(e) > 0.05 else np.array([1.0, 0, 0]); g = np.cross(n, e); self.uv += [(float(q @ e), float(q @ g)) for q in p]
+    def box(self, c, s, m, rot=0.0, tilt=None):
+        x, y, z = (k / 2 for k in s); P = np.array([(-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z), (-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)])
+        if tilt: a = tilt; R = np.array([[math.cos(a), 0, math.sin(a)], [0, 1, 0], [-math.sin(a), 0, math.cos(a)]]); P = P @ R.T
+        if rot: R = np.array([[math.cos(rot), -math.sin(rot), 0], [math.sin(rot), math.cos(rot), 0], [0, 0, 1]]); P = P @ R.T
+        P = P + np.array(c)
+        for q in ((0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)): self.face(P[list(q)], m)
+    def lathe(self, c, prof, m, n=24, soft=True, sq=False):
+        a = np.arange(n) / n * 2 * math.pi + (math.pi / n if sq else 0)
+        for (r0, z0), (r1, z1) in zip(prof[:-1], prof[1:]):
+            for i in range(n):
+                j = (i + 1) % n; q = [(c[0] + r0 * math.cos(a[i]), c[1] + r0 * math.sin(a[i]), c[2] + z0), (c[0] + r0 * math.cos(a[j]), c[1] + r0 * math.sin(a[j]), c[2] + z0), (c[0] + r1 * math.cos(a[j]), c[1] + r1 * math.sin(a[j]), c[2] + z1), (c[0] + r1 * math.cos(a[i]), c[1] + r1 * math.sin(a[i]), c[2] + z1)]
+                self.face(q if r1 > 1e-3 else q[:3], m, soft) if r0 > 1e-3 else self.face([q[0], q[2], q[3]], m, soft)
+    def done(self, name):
+        me = bpy.data.meshes.new(name); me.from_pydata(self.v, [], self.f); l = me.uv_layers.new(name='UVMap'); l.data.foreach_set('uv', np.array(self.uv, np.float32).ravel()); me.polygons.foreach_set('material_index', np.array(self.m, np.int32)); me.polygons.foreach_set('use_smooth', np.array(self.soft, bool))
+        for m in self.mats: me.materials.append(m)
+        if any(self.soft): import bmesh; b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4); b.to_mesh(me); b.free()
+        me.update(); return bpy.data.objects.new(name, me)
 
 # ---------- piante e sassi ----------
 _loaded = {}
