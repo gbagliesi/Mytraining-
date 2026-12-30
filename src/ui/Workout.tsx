@@ -1,3 +1,4 @@
+import { sceneMode } from '../app/tv';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Engine, type Setup } from '../app/engine';
 import { hub, keepDraft, useApp } from '../app/store';
@@ -45,7 +46,7 @@ export function Workout({ setup }: { setup: Setup }) {
   }, [film]);
 
   const filmTour = useMemo<Tour | undefined>(() => film?.tracked ? { metres: film.track.metres, loop: false, profile: thin(film.track.points) } : undefined, [film]);
-  const tour = film ? filmTour : stage.world?.tour, reached = engine.roadM;
+  const tour = film ? filmTour : (stage.tour ?? stage.world?.tour), reached = engine.roadM;
   const free = setup.workout.free, k = setup.kind, T = h.targets, L = h.live, manual = setup.source === 'manuale';
   // Without a machine the person follows the instructor: there is a rhythm to aim at, but nothing to compare it with.
   const aim = !free && manual ? (T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : T.cadence ? { v: `${T.cadence}`, u: CADENCE_UNIT[k] } : undefined) : undefined, moving = h.status === 'corre', watts = !manual && k !== 'treadmill' && L.power !== undefined;
@@ -63,7 +64,7 @@ export function Workout({ setup }: { setup: Setup }) {
         <header className="now">
           <div className="count"><strong>{clock(free ? h.t : h.remaining)}</strong><div><b>{free ? 'Percorso libero' : h.block && PHASE_LABEL[h.block.phase]}</b><span>{free ? setup.sceneName : h.next ? `poi ${PHASE_LABEL[h.next.phase].toLowerCase()}, ${clock(h.next.seconds)}` : 'ultimo blocco'}</span></div></div>
           <div className="tools">
-            {!film && <button type="button" className="glass icon" aria-label={`Cambia vista: ${next.label}`} title={next.label} onClick={() => choose({ view: next.id })}><Icon n="camera" /></button>}
+            {!film && sceneMode(profile.quality) === '3d' && <button type="button" className="glass icon" aria-label={`Cambia vista: ${next.label}`} title={next.label} onClick={() => choose({ view: next.id })}><Icon n="camera" /></button>}
             {!free && <button type="button" className="glass icon" aria-label="Passa al blocco successivo" onClick={() => engine.skip()} disabled={!h.next}><Icon n="next" /></button>}
             <button type="button" className="glass icon" aria-label="Pausa" onClick={() => engine.pause()}><Icon n="pause" /></button>
           </div>

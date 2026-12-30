@@ -1,5 +1,10 @@
 # Novità
 
+## 0.2.3 (30 dicembre 2026)
+
+- Fire TV: la scena non è più calcolata dalla Stick, che non ce la fa, ma riprodotta come video. L'istruttore tiene il tuo ritmo e si ferma con te; la strada per ora è un'immagine ferma. In Profilo, Qualità grafica si sceglie tra Filmata, Ferma e 3D.
+- Profilo: le scelte di Qualità grafica non si sovrappongono più al testo accanto.
+
 ## 0.2.2 (30 dicembre 2026)
 
 - Cieli fotografici veri sulla costa e in montagna. Luce, foschia lontana e riflessi sull'acqua prendono i colori dalla stessa fotografia.

@@ -3,7 +3,7 @@
 <script type="module">
   import { World } from '/src/world/world.ts';
   const q = new URLSearchParams(location.search);
-  const w = (window.w = new World(document.querySelector('canvas'), q.get('q') ?? 'alta'));
+  const w = (window.w = new World(document.querySelector('canvas'), q.get('q') ?? 'alta', q.has('tv')));
   w.setView(q.get('v') ?? 'inseguimento'); w.distance = Number(q.get('d') ?? 0);
   window.ready = w.load({ scene: q.get('s') ?? 'costa', kind: q.get('k') ?? 'bike', avatar: q.get('a') ?? 'atleta_m', coach: q.get('c') ?? 'giulia' }).then(() => true);
 </script>
