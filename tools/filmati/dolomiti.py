@@ -39,7 +39,12 @@ def build(ris, quality=1.0):
     # ---- case
     kinds = [case.house(f'casa{i}', M, r, *q) for i, q in enumerate([(11.5, 14, 3, 'white', 'slate', 'green', 1), (9.6, 11, 3, 'cream', 'clay', 'brown', 1), (13, 15, 3, 'white', 'slate', 'red', 0), (10.5, 12.5, 2, 'white', 'clay', 'green', 1), (12, 16, 4, 'pink', 'slate', 'green', 1), (10, 12, 3, 'white', 'slate', 'brown', 2)])]; barn = case.house('fienile', M, r, 9.5, 12, 2, 'white', 'slate', 'brown', 1, False, True); taken = []
     def place(o, t, s, turn, scale=1.0):
-        x, y, _, h = (float(q) for q in road.at(t, s)); c = o.copy(); c.scale = (scale,) * 3; ang = -h + (math.pi / 2 if s > 0 else -math.pi / 2) + math.pi + turn; f = np.array([[0, 0], [-5, 0], [5, 0], [-5, 12], [5, 12]]) * scale; px = x + f[:, 0] * math.cos(ang) - f[:, 1] * math.sin(ang); py = y + f[:, 0] * math.sin(ang) + f[:, 1] * math.cos(ang); c.location = (x, y, float(np.percentile(height(px, py), 40)) + 0.05); c.rotation_euler = (0, 0, ang); link(c); taken.append((x - 6 * math.sin(ang), y + 6 * math.cos(ang), 11.5 * scale))
+        c = o.copy(); c.scale = (scale,) * 3; b = np.array(o.bound_box)[:, :2]; e = np.linspace(0, 1, 6); lo, hi = b.min(0), b.max(0); rim = np.array([(lo[0] + (hi[0] - lo[0]) * u, lo[1] + (hi[1] - lo[1]) * v) for u in e for v in e]) * scale
+        for _ in range(40): # la pianta intera, gronde e balconi compresi, deve restare fuori da strada e marciapiede
+            x, y, _, h = (float(q) for q in road.at(t, s)); ang = -h + (math.pi / 2 if s > 0 else -math.pi / 2) + math.pi + turn; near = np.abs(road.near(x + rim[:, 0] * math.cos(ang) - rim[:, 1] * math.sin(ang), y + rim[:, 0] * math.sin(ang) + rim[:, 1] * math.cos(ang))[1]).min()
+            if near > (5.4 if s > 0 else 4.9): break
+            s += math.copysign(0.6, s)
+        f = np.array([[0, 0], [-5, 0], [5, 0], [-5, 12], [5, 12]]) * scale; px = x + f[:, 0] * math.cos(ang) - f[:, 1] * math.sin(ang); py = y + f[:, 0] * math.sin(ang) + f[:, 1] * math.cos(ang); c.location = (x, y, float(np.percentile(height(px, py), 40)) + 0.05); c.rotation_euler = (0, 0, ang); link(c); taken.append((x - 6 * math.sin(ang), y + 6 * math.cos(ang), 11.5 * scale))
     for (t0, t1) in (A, B):
         for sd in (-1, 1):
             t = t0 + r.uniform(0, 8)
