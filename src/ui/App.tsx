@@ -17,7 +17,7 @@ const NAV: { id: Page; label: string; icon: IconName }[] = [{ id: 'allenati', la
 export function App() {
   const s = useApp(), [update, setUpdate] = useState<Update>(), film = s.run?.film;
   useEffect(() => { onUpdate(setUpdate); return clearUpdate; }, []);
-  useEffect(() => { if (!s.toast) return; const t = setTimeout(() => s.say(undefined), 7000); return () => clearTimeout(t); }, [s.toast]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!s.toast) return; const t = setTimeout(() => s.say(undefined), Math.max(7000, s.toast.length * 150)); return () => clearTimeout(t); }, [s.toast]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { document.title = s.run ? `${s.run.workout.title}, Mytraining` : 'Mytraining'; }, [s.run]);
   const PageView = { allenati: Allenati, programmi: Programmi, statistiche: Statistiche, attrezzi: Attrezzi, profilo: Profilo }[s.page];
   return (

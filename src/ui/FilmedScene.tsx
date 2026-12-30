@@ -12,13 +12,16 @@ function pace(v: HTMLVideoElement | null, rate: number) {
 }
 
 /** The scene as a film, for televisions and for whoever prefers it: a road that runs at the athlete's speed, and the instructor who keeps the athlete's rhythm. */
-export function FilmedScene({ scene, kind, coach, boxed, state }: { scene: SceneId; kind: MachineKind; coach: string; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined }) {
+export function FilmedScene({ scene, kind, coach, boxed, state, onFail }: { scene: SceneId; kind: MachineKind; coach: string; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; onFail(m: string): void }) {
   const road = useRef<HTMLVideoElement>(null), person = useRef<HTMLCanvasElement>(null), url = boxed || kind === 'rower' ? undefined : roadFilm(scene), [bad, setBad] = useState<string[]>([]), [seen, setSeen] = useState(false), sheet = coachSheet(kind, coach);
+  /** The still picture takes over, and the screen says why: a television has no console to look at. */
+  const giveUp = (why: string) => { if (!url) return; setBad((l) => [...l, url]); onFail(`Il filmato della strada non parte su questo dispositivo (${why}). Resta l'immagine ferma.`); };
   useEffect(() => {
-    let speed = 0;
-    const t = setInterval(() => { speed += ((state()?.speedKmh ?? 0) - speed) * 0.5; pace(road.current, speed / ROAD_KMH); }, 400);
+    let speed = 0, stuck = 0, at = -1;
+    const t = setInterval(() => { speed += ((state()?.speedKmh ?? 0) - speed) * 0.5; const v = road.current, rate = speed / ROAD_KMH; pace(v, rate);
+      if (!v || rate < 0.08 || document.hidden || v.currentTime !== at) { stuck = 0; at = v?.currentTime ?? -1; } else if (++stuck === 50) giveUp(`fermo, stato ${v.readyState}, rete ${v.networkState}`); }, 400);
     return () => clearInterval(t);
-  }, [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, url]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const img = new Image(); let raf = 0, last = 0, turn = 0, rhythm = 0, drawn = -1, tries = 0, retry = 0; setSeen(false);
     const tick = (now: number) => {
@@ -32,7 +35,7 @@ export function FilmedScene({ scene, kind, coach, boxed, state }: { scene: Scene
     img.src = sheet; return () => { cancelAnimationFrame(raf); clearTimeout(retry); img.onload = img.onerror = null; };
   }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    {url && !bad.includes(url) && <video key={url} ref={road} className="film-road" src={url} loop muted playsInline preload="auto" disablePictureInPicture onError={() => setBad((l) => [...l, url])} />}
-    <canvas key={sheet} ref={person} className={url ? 'film-coach' : 'film-road'} width={SHEET.width} height={SHEET.height} hidden={!seen} />
+    {url && !bad.includes(url) && <video key={url} ref={road} className="film-road" src={url} loop muted playsInline preload="auto" disablePictureInPicture onError={(e) => giveUp(`errore ${e.currentTarget.error?.code ?? 0} ${(e.currentTarget.error?.message ?? '').slice(0, 60)}`.trim())} />}
+    <canvas key={sheet} ref={person} className={boxed || kind === 'rower' || scene === 'studio' ? 'film-road' : 'film-coach'} width={SHEET.width} height={SHEET.height} hidden={!seen} />
   </>;
 }

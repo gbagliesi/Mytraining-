@@ -1,5 +1,10 @@
 # Novità
 
+## 0.2.5 (30 dicembre 2026)
+
+- Scena filmata: la strada della costa è un video che scorre alla tua velocità e si ferma con te. Per ora dura 31 secondi e poi si ripete; la montagna resta un'immagine ferma.
+- Se il dispositivo non riesce a riprodurre il video, resta l'immagine ferma e un avviso sullo schermo dice il motivo.
+
 ## 0.2.4 (30 dicembre 2026)
 
 - L'istruttore nel riquadro non è più un secondo video ma una sequenza di immagini: molte TV riproducono un solo video per volta, e sulla Fire Stick il riquadro restava vuoto.
