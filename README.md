@@ -4,7 +4,7 @@ App di allenamento per cyclette, tapis roulant, ellittica e vogatore. Si pedala,
 
 ## Stato
 
-Versione 0.4.1. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
+Versione 0.5.0. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
 
 Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da telefono, tablet e TV, uso senza rete, compilazione dell'app per la Stick.
 
@@ -86,6 +86,7 @@ I dati restano sul dispositivo. L'app non ha server né account. Da Profilo si s
 ## Licenze di terzi
 
 - Cieli: fotografie HDR di [Poly Haven](https://polyhaven.com) (CC0), convertite con `tools/assets/cielo.py`.
+- Filmati dei percorsi: piante, rocce e materiali di Poly Haven (CC0); rilievi [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), che usano dati Copernicus EU-DEM, SRTM ed ETOPO1.
 - Voce dell'istruttore: registrazioni prodotte con [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0). Si rigenerano con `node tools/assets/voce.mjs <python> <cartella modello>` ogni volta che cambia una frase; una frase senza registrazione usa la voce del dispositivo.
 - Personaggi: [ara3d](https://github.com/olatunde85/3d-gen) (MIT), da MakeHuman (CC0).
 - Movimenti: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."

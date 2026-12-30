@@ -1,5 +1,9 @@
 # Novità
 
+## 0.5.0 (31 dicembre 2026)
+
+- Nuovo percorso Sardegna: due minuti di strada sul mare davanti a Tavolara, in Full HD, con te e l'istruttore in scena. Poi si ripete sfumando.
+
 ## 0.4.1 (30 dicembre 2026)
 
 - Costa filmata: la luce e l'ombra di avatar e istruttore seguono il sole della strada con tutte le macchine.

@@ -260,3 +260,9 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+Filmati dei percorsi
+Piante, rocce, cieli e materiali: Poly Haven (https://polyhaven.com), CC0.
+Rilievi: Terrain Tiles (https://registry.opendata.aws/terrain-tiles/), Mapzen e altri.
+Produced using Copernicus data and information funded by the European Union - EU-DEM layers.
+SRTM: data courtesy of the U.S. Geological Survey. ETOPO1: DOC/NOAA/NESDIS/NCEI.
