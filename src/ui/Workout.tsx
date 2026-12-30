@@ -7,7 +7,8 @@ import { CADENCE_UNIT, COUNT_LABEL } from '../core/types';
 import type { Tour } from '../core/tour';
 import { PHASE_LABEL } from '../core/workouts';
 import { type FilmPlayer, openFilm } from '../film/player';
-import { VIEWS } from '../world/views';
+import { roadFilm } from '../world/filmati';
+import { FILM_VIEWS, VIEWS } from '../world/views';
 import { clock, km, num } from './format';
 import { Icon } from './icons';
 import { Dialog, Strip } from './parts';
@@ -51,7 +52,9 @@ export function Workout({ setup }: { setup: Setup }) {
   // Without a machine the person follows the instructor: there is a rhythm to aim at, but nothing to compare it with.
   const aim = !free && manual ? (T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : T.cadence ? { v: `${T.cadence}`, u: CADENCE_UNIT[k] } : undefined) : undefined, moving = h.status === 'corre', watts = !manual && k !== 'treadmill' && L.power !== undefined;
   const hint = setup.source === 'macchina' && T.power && watts && !hub.link?.capabilities.resistance && !hub.link?.capabilities.power ? 'Regola la resistenza a mano fino a raggiungere i watt.' : k === 'treadmill' && T.speedKmh && setup.source === 'macchina' ? 'La velocità del nastro la cambi tu, dalla macchina.' : undefined;
-  const next = VIEWS[(VIEWS.findIndex((v) => v.id === choice.view) + 1) % VIEWS.length];
+  // A filmed road has fewer points of view; the studio and the rower have only the instructor.
+  const mode = sceneMode(profile.quality, choice.scene), views = mode === '3d' ? VIEWS : VIEWS.filter((v) => FILM_VIEWS.includes(v.id)), turnable = !film && (mode === '3d' || (mode === 'filmata' && setup.kind !== 'rower' && !!roadFilm(choice.scene)));
+  const shown = views.some((v) => v.id === choice.view) ? choice.view : 'inseguimento', next = views[(views.findIndex((v) => v.id === shown) + 1) % views.length];
   const levels = hub.link?.levels, canResist = setup.source === 'macchina' && ble.machine === 'on' && !!hub.link?.capabilities.resistance;
   const trim = <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? (levels ? 'Livello' : 'Resistenza') : 'Intensità'}</span>
     <button type="button" aria-label={free ? 'Meno resistenza' : 'Meno intenso'} onClick={() => engine.adjust(-1)} disabled={free ? h.resist === 0 : h.trim <= -6}><Icon n="minus" size={22} /></button>
@@ -64,7 +67,7 @@ export function Workout({ setup }: { setup: Setup }) {
         <header className="now">
           <div className="count"><strong>{clock(free ? h.t : h.remaining)}</strong><div><b>{free ? 'Percorso libero' : h.block && PHASE_LABEL[h.block.phase]}</b><span>{free ? setup.sceneName : h.next ? `poi ${PHASE_LABEL[h.next.phase].toLowerCase()}, ${clock(h.next.seconds)}` : 'ultimo blocco'}</span></div></div>
           <div className="tools">
-            {!film && sceneMode(profile.quality, choice.scene) === '3d' && <button type="button" className="glass icon" aria-label={`Cambia vista: ${next.label}`} title={next.label} onClick={() => choose({ view: next.id })}><Icon n="camera" /></button>}
+            {turnable && <button type="button" className="glass icon" aria-label={`Cambia vista: ${next.label}`} title={next.label} onClick={() => choose({ view: next.id })}><Icon n="camera" /></button>}
             {!free && <button type="button" className="glass icon" aria-label="Passa al blocco successivo" onClick={() => engine.skip()} disabled={!h.next}><Icon n="next" /></button>}
             <button type="button" className="glass icon" aria-label="Pausa" onClick={() => engine.pause()}><Icon n="pause" /></button>
           </div>

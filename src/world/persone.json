@@ -1,0 +1,20 @@
+{
+  "atleta_f-bike-fronte": {"w": 440, "h": 1314, "metres": 0.6814, "x": 0.5001, "y": 0.8197},
+  "atleta_f-bike-lato": {"w": 440, "h": 506, "metres": 1.6007, "x": 0.1951, "y": 0.9062},
+  "atleta_f-elliptical-lato": {"w": 440, "h": 530, "metres": 1.7807, "x": 0.1699, "y": 0.8975},
+  "atleta_f-treadmill-lato": {"w": 440, "h": 496, "metres": 1.6727, "x": 0.1897, "y": 0.9235},
+  "atleta_m-bike-fronte": {"w": 440, "h": 1184, "metres": 0.7891, "x": 0.5001, "y": 0.823},
+  "atleta_m-bike-lato": {"w": 440, "h": 498, "metres": 1.6989, "x": 0.2105, "y": 0.9101},
+  "atleta_m-elliptical-fronte": {"w": 440, "h": 1368, "metres": 0.7982, "x": 0.4997, "y": 0.8118},
+  "atleta_m-elliptical-lato": {"w": 440, "h": 522, "metres": 1.8852, "x": 0.1868, "y": 0.9016},
+  "atleta_m-treadmill-lato": {"w": 440, "h": 488, "metres": 1.802, "x": 0.2038, "y": 0.9205},
+  "giulia-bike-fronte": {"w": 440, "h": 1302, "metres": 0.6783, "x": 0.5002, "y": 0.8199},
+  "giulia-bike-lato": {"w": 440, "h": 504, "metres": 1.5872, "x": 0.1961, "y": 0.905},
+  "giulia-elliptical-fronte": {"w": 440, "h": 1556, "metres": 0.6635, "x": 0.5011, "y": 0.8084},
+  "giulia-elliptical-lato": {"w": 440, "h": 532, "metres": 1.7539, "x": 0.1712, "y": 0.8961},
+  "giulia-treadmill-lato": {"w": 440, "h": 494, "metres": 1.641, "x": 0.1899, "y": 0.9221},
+  "marco-bike-fronte": {"w": 440, "h": 1190, "metres": 0.8033, "x": 0.5002, "y": 0.8221},
+  "marco-bike-lato": {"w": 440, "h": 498, "metres": 1.7313, "x": 0.2097, "y": 0.9118},
+  "marco-elliptical-lato": {"w": 440, "h": 520, "metres": 1.9456, "x": 0.1867, "y": 0.9043},
+  "marco-treadmill-lato": {"w": 440, "h": 488, "metres": 1.8605, "x": 0.2021, "y": 0.9212}
+}

@@ -10,6 +10,8 @@ Le strade di Filmata si calcolano con Blender (modulo Python `bpy`), con modelli
 
 Istruttori: con `npm run dev` attivo, `./istruttori.sh risorse texture lavoro [--gpu]` esporta le pose dall'app (`posa.mjs`), le calcola (`istruttore.py`, circa 25 s a immagine su 4 processori) e scrive i fogli in `public/filmati`. `texture` contiene le immagini di `ara3d-data/assets/textures` più quelle generate dentro i GLB di `tools/assets/bake.cjs`.
 
+Avatar e istruttori dentro la strada: con `npm run dev -- --port 5180` attivo, `PORTA=5180 ./persone.sh risorse texture lavoro [--gpu]` calcola 24 immagini da dietro per persona, macchina e luce (circa un'ora in tutto su 4 processori; riprende da dove era) e scrive fogli `strada-*.webp` e `src/world/persone.json`. Il punto della strada dove metterli viene da `tracce.py <scena> <risorse> public/filmati/<scena>.json` per i filmati Blender e da `node tools/assets/filma.mjs tracce <costa|alpi>` per gli altri: va rifatto se cambia la strada o la telecamera. Il lato del sole di ogni strada sta in `SUN` di `src/world/filmati.ts`.
+
 `base.py` contiene i mattoni comuni; ogni scena è un file con `build()`. Prova veloce: `--da 700 --a 701 --misura 960x540 --campioni 24`.
 
 Dati aperti da citare: rilievi Terrain Tiles; foto aeree della Provincia autonoma di Bolzano (ortofoto 2023, CC BY 4.0) e SWISSIMAGE (© swisstopo). `python aeree.py risorse` le scarica (serve per `dolomiti` e `lemano`).

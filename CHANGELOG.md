@@ -1,5 +1,10 @@
 # Novità
 
+## 0.4.0 (30 dicembre 2026)
+
+- Scena filmata: il tuo avatar e l'istruttore sono dentro la strada, visti da dietro, con la loro ombra. Seguono le curve e tengono il tuo ritmo.
+- Scena filmata: il pulsante della fotocamera cambia vista anche qui. Alle spalle, soggettiva (solo la strada, istruttore nel riquadro) e istruttore a tutto schermo in palestra.
+
 ## 0.3.0 (30 dicembre 2026)
 
 - Scena filmata: Giulia e Marco sono molto più realistici. Pelle, capelli, tessuti e luce sono calcolati in anticipo con Blender, davanti a una palestra vera, con immagini da 1280×800 (960×600 sulla TV).

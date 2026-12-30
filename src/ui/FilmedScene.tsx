@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MachineKind } from '../core/types';
-import { coachSheets, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
+import { FilmedRiders } from './FilmedRiders';
+import type { View } from '../world/views';
+import { coachSheets, cutout, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
 import { isTv } from '../app/tv';
 import type { SceneId } from '../world/scenes';
 
@@ -13,8 +15,9 @@ function pace(v: HTMLVideoElement | null, rate: number) {
 }
 
 /** The scene as a film, for televisions and for whoever prefers it: a road that runs at the athlete's speed, and the instructor who keeps the athlete's rhythm. */
-export function FilmedScene({ scene, kind, coach, boxed, state, onFail }: { scene: SceneId; kind: MachineKind; coach: string; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; onFail(m: string): void }) {
+export function FilmedScene({ scene, kind, avatar, coach, view, boxed, state, onFail }: { scene: SceneId; kind: MachineKind; avatar: string; coach: string; view: View; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; onFail(m: string): void }) {
   const road = useRef<HTMLVideoElement>(null), person = useRef<HTMLCanvasElement>(null), url = boxed || kind === 'rower' ? undefined : roadFilm(scene), [bad, setBad] = useState<string[]>([]), [seen, setSeen] = useState(false), sheets = coachSheets(kind, coach, isTv), sheet = sheets.urls[0], { width, height } = sheets;
+  const playing = !!url && !bad.includes(url), full = boxed || kind === 'rower' || scene === 'studio' || view === 'istruttore', riding = playing && !full && view !== 'soggettiva' && !!cutout(scene, kind, coach, isTv) && !!cutout(scene, kind, avatar, isTv);
   /** The still picture takes over, and the screen says why: a television has no console to look at. */
   const giveUp = (why: string) => { if (!url) return; setBad((l) => [...l, url]); onFail(`Il filmato della strada non parte su questo dispositivo (${why}). Resta l'immagine ferma.`); };
   useEffect(() => {
@@ -24,6 +27,7 @@ export function FilmedScene({ scene, kind, coach, boxed, state, onFail }: { scen
     return () => clearInterval(t);
   }, [kind, url]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (riding) return;
     const imgs = sheets.urls.map(() => new Image()), tries = [0, 0, 0, 0], retry: number[] = []; let raf = 0, last = 0, turn = 0, rhythm = 0, drawn = -1, here = 0; setSeen(false);
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick); const dt = Math.min(0.2, (now - last) / 1000); if (dt < 0.03) return; last = now;
@@ -36,9 +40,10 @@ export function FilmedScene({ scene, kind, coach, boxed, state, onFail }: { scen
       img.onerror = () => { if (++tries[i] < 4) retry.push(window.setTimeout(() => { img.src = `${url}?${tries[i]}`; }, 2000 * tries[i])); }; img.src = url;
     });
     return () => { cancelAnimationFrame(raf); retry.forEach(clearTimeout); for (const img of imgs) img.onload = img.onerror = null; };
-  }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sheet, riding]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    {url && !bad.includes(url) && <video key={url} ref={road} className="film-road" src={url} loop muted playsInline preload="auto" disablePictureInPicture onError={(e) => giveUp(`errore ${e.currentTarget.error?.code ?? 0} ${(e.currentTarget.error?.message ?? '').slice(0, 60)}`.trim())} />}
-    <canvas key={sheet} ref={person} className={boxed || kind === 'rower' || scene === 'studio' ? 'film-road' : 'film-coach'} width={width} height={height} hidden={!seen} />
+    {playing && <video key={url} ref={road} className="film-road" style={{ visibility: full ? 'hidden' : undefined }} src={url} loop muted playsInline preload="auto" disablePictureInPicture onError={(e) => giveUp(`errore ${e.currentTarget.error?.code ?? 0} ${(e.currentTarget.error?.message ?? '').slice(0, 60)}`.trim())} />}
+    {riding && <FilmedRiders scene={scene} kind={kind} avatar={avatar} coach={coach} video={() => road.current} cadence={() => state()?.cadence ?? 0} />}
+    {!riding && <canvas key={sheet} ref={person} className={full ? `film-road${boxed ? '' : ' film-full'}` : 'film-coach'} width={width} height={height} hidden={!seen} />}
   </>;
 }

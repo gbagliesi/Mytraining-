@@ -4,9 +4,9 @@ import argparse, json, math, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy, numpy as np
 from mathutils import Vector
-from base import Mat, link, setup, sky
-p = argparse.ArgumentParser(); [p.add_argument(k) for k in ('posa', 'ris', 'tex', 'out')]; p.add_argument('--gpu', action='store_true'); p.add_argument('--da', type=int, default=0); p.add_argument('--a', type=int); p.add_argument('--misura', default='640x400'); p.add_argument('--campioni', type=int, default=128); p.add_argument('--vista', default='intera'); a = p.parse_args()
-bpy.ops.wm.read_factory_settings(use_empty=True); W, H = map(int, a.misura.split('x')); FLOOR = 0.14
+from base import Mat, link, setup, sky, sun
+p = argparse.ArgumentParser(); [p.add_argument(k) for k in ('posa', 'ris', 'tex', 'out')]; p.add_argument('--gpu', action='store_true'); p.add_argument('--da', type=int, default=0); p.add_argument('--a', type=int); p.add_argument('--misura', default='640x400'); p.add_argument('--campioni', type=int, default=128); p.add_argument('--vista', default='intera'); p.add_argument('--sole', type=float, default=140); a = p.parse_args()
+bpy.ops.wm.read_factory_settings(use_empty=True); W, H = map(int, a.misura.split('x')); FLOOR = 0.14; ROAD = a.vista == 'strada'
 J = json.load(open(f'{a.posa}/posa.json')); B = open(f'{a.posa}/posa.bin', 'rb').read(); N = J['frames']; o = 0; man = J['coach'] in ('marco', 'atleta_m')
 def take(n, t):
     global o; r = np.frombuffer(B, t, n, o); o += r.nbytes; return r
@@ -37,7 +37,7 @@ def material(d, col):
         m.set(P['Normal'], m.new('Bump', {'Height': m.math('ADD', m.math('MULTIPLY', weave, 0.05), fold), 'Distance': 0.022, 'Strength': 0.5, **({'Normal': nm} if nm else {})}))
     elif d['emissive'][0] > 0.5: m.finish((0.01, 0.015, 0.02), 0.12, Emission_Strength=0.5); m.set(P['Emission Color'], (0.10, 0.32, 0.42))
     else:
-        metal = d['metalness']; smear = m.noise(18.0, 5, pos); m.finish(c, m.math('ADD', max(0.12, d['roughness'] - 0.08), m.math('MULTIPLY', smear, 0.16)), Metallic=metal, Coat_Weight=0.5 if d.get('clearcoat') else 0.0, Coat_Roughness=0.12)
+        c = m.mix(1.0, c, m.new('Attribute', attribute_name='tinta').outputs['Color'], 'MULTIPLY') if col else c; metal = d['metalness']; smear = m.noise(18.0, 5, pos); m.finish(c, m.math('ADD', max(0.12, d['roughness'] - 0.08), m.math('MULTIPLY', smear, 0.16)), Metallic=metal, Coat_Weight=0.5 if d.get('clearcoat') else 0.0, Coat_Roughness=0.12)
         m.set(P['Normal'], m.new('Bevel', {'Radius': 0.004}, samples=4))
     return m.m
 
@@ -82,26 +82,37 @@ head = next(x for x, (d, *_) in zip(poses[0], raw) if d['material']['name'] == '
 follow = strands(hk, 45000, 0.028 if man else 0.075, 0.004 if man else 0.002, 0.86 if man else 0.78, 0.45)
 
 WAY = {'bike': (0.62, -1.0, 0.16), 'treadmill': (1.0, -0.42, 0.14), 'elliptical': (1.0, -0.62, 0.12), 'rower': (1.0, -0.5, 0.22)}[J['kind']] # il lato da cui la macchina non copre la persona
-# palestra: sfondo fotografato, pavimento in gomma vero che sfuma in quello della foto
 cam = bpy.data.cameras.new('camera'); eye = link(bpy.data.objects.new('camera', cam)); bpy.context.scene.camera = eye; eye.rotation_mode = 'QUATERNION'
-sky(f'{a.ris}/gym_01/gym_01.hdr', math.radians(float(os.environ.get('GIRO', 150))) - (math.atan2(WAY[1], WAY[0]) - math.atan2(-1.0, 0.62)), 0.8)
-m = Mat('gomma'); P = m.pos(); speck = m.noise(300.0, 2, P); r = m.new('VectorMath', {0: P}, operation='LENGTH').outputs['Value']; m.finish(m.mix(m.ramp(speck, 0.62, 0.70), (0.022, 0.023, 0.025), (0.10, 0.10, 0.105)), m.math('ADD', 0.42, m.math('MULTIPLY', m.noise(3.0, 5, P), 0.3)), speck, 0.001, 0.4); m.set(m.p.inputs['Alpha'], m.math('SUBTRACT', 1.0, m.ramp(r, 2.4, 5.0)))
-me = bpy.data.meshes.new('pavimento'); me.from_pydata([(-7, -7, FLOOR), (7, -7, FLOOR), (7, 7, FLOOR), (-7, 7, FLOOR)], [], [(0, 1, 2, 3)]); me.materials.append(m.m); link(bpy.data.objects.new('pavimento', me))
-def softbox(at, to, size, watts, color):
-    l = bpy.data.lights.new('luce', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.energy = watts; l.color = color; b = link(bpy.data.objects.new('luce', l)); b.location = at; b.rotation_mode = 'QUATERNION'; b.rotation_quaternion = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y')
-softbox((-1.6 if J['kind'] == 'bike' else 1.2, -2.9, 3.1), (0, 0, 1.2), (1.6, 1.0), 230, (1.0, 0.93, 0.85)); softbox((2.4, 2.2, 2.7), (0, 0, 1.3), (0.7, 1.6), 130, (0.85, 0.92, 1.0)); softbox((-2.3, 2.0, 2.3), (0, 0, 1.2), (0.6, 1.4), 80, (1.0, 0.82, 0.66))
+if not ROAD:
+    # palestra: sfondo fotografato, pavimento in gomma vero che sfuma in quello della foto
+    sky(f'{a.ris}/gym_01/gym_01.hdr', math.radians(float(os.environ.get('GIRO', 150))) - (math.atan2(WAY[1], WAY[0]) - math.atan2(-1.0, 0.62)), 0.8)
+    m = Mat('gomma'); P = m.pos(); speck = m.noise(300.0, 2, P); r = m.new('VectorMath', {0: P}, operation='LENGTH').outputs['Value']; m.finish(m.mix(m.ramp(speck, 0.62, 0.70), (0.022, 0.023, 0.025), (0.10, 0.10, 0.105)), m.math('ADD', 0.42, m.math('MULTIPLY', m.noise(3.0, 5, P), 0.3)), speck, 0.001, 0.4); m.set(m.p.inputs['Alpha'], m.math('SUBTRACT', 1.0, m.ramp(r, 2.4, 5.0)))
+    me = bpy.data.meshes.new('pavimento'); me.from_pydata([(-7, -7, FLOOR), (7, -7, FLOOR), (7, 7, FLOOR), (-7, 7, FLOOR)], [], [(0, 1, 2, 3)]); me.materials.append(m.m); link(bpy.data.objects.new('pavimento', me))
+    def softbox(at, to, size, watts, color):
+        l = bpy.data.lights.new('luce', 'AREA'); l.shape = 'RECTANGLE'; l.size, l.size_y = size; l.energy = watts; l.color = color; b = link(bpy.data.objects.new('luce', l)); b.location = at; b.rotation_mode = 'QUATERNION'; b.rotation_quaternion = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y')
+    softbox((-1.6 if J['kind'] == 'bike' else 1.2, -2.9, 3.1), (0, 0, 1.2), (1.6, 1.0), 230, (1.0, 0.93, 0.85)); softbox((2.4, 2.2, 2.7), (0, 0, 1.3), (0.7, 1.6), 130, (0.85, 0.92, 1.0)); softbox((-2.3, 2.0, 2.3), (0, 0, 1.2), (0.6, 1.4), 80, (1.0, 0.82, 0.66))
 
-# inquadratura: la più stretta che contiene persona e macchina in tutte le pose
-every = np.concatenate([x[k] for x in poses[::4] for k in range(len(raw))]); lo, hi = every.min(0), every.max(0); mid = Vector(((lo + hi) / 2).tolist())
-way = Vector(WAY).normalized(); target = Vector(head.tolist()) if a.vista == 'viso' else mid; eye.location = target + way * (1.3 if a.vista == 'viso' else 4.2); rot = (target - eye.location).to_track_quat('-Z', 'Y')
-if a.vista == 'viso': cam.angle = math.radians(24)
+    # inquadratura: la più stretta che contiene persona e macchina in tutte le pose
+    every = np.concatenate([x[k] for x in poses[::4] for k in range(len(raw))]); lo, hi = every.min(0), every.max(0); mid = Vector(((lo + hi) / 2).tolist())
+    way = Vector(WAY).normalized(); target = Vector(head.tolist()) if a.vista == 'viso' else mid; eye.location = target + way * (1.3 if a.vista == 'viso' else 4.2); rot = (target - eye.location).to_track_quat('-Z', 'Y')
+    if a.vista == 'viso': cam.angle = math.radians(24)
+    else:
+        R = np.array(rot.to_matrix()); v = (every - np.array(eye.location)) @ R; x, y = v[:, 0] / -v[:, 2], v[:, 1] / -v[:, 2]; cx, cy = (x.min() + x.max()) / 2, (y.min() + y.max()) / 2; rot = (rot @ Vector((cx, cy, -1))).to_track_quat('-Z', 'Y'); half = max((x.max() - x.min()) / 2, (y.max() - y.min()) / 2 * W / H) * 1.06; cam.angle = 2 * math.atan(half)
+    eye.rotation_quaternion = rot; cam.dof.use_dof = True; cam.dof.focus_distance = (Vector(head.tolist()) - eye.location).length; cam.dof.aperture_fstop = 1.6
 else:
-    R = np.array(rot.to_matrix()); v = (every - np.array(eye.location)) @ R; x, y = v[:, 0] / -v[:, 2], v[:, 1] / -v[:, 2]; cx, cy = (x.min() + x.max()) / 2, (y.min() + y.max()) / 2; rot = (rot @ Vector((cx, cy, -1))).to_track_quat('-Z', 'Y'); half = max((x.max() - x.min()) / 2, (y.max() - y.min()) / 2 * W / H) * 1.06; cam.angle = 2 * math.atan(half)
-eye.rotation_quaternion = rot; cam.dof.use_dof = True; cam.dof.focus_distance = (Vector(head.tolist()) - eye.location).length; cam.dof.aperture_fstop = 1.6
-setup(W, H, a.campioni, 24, a.gpu, 0.35); S = bpy.context.scene; S.render.use_motion_blur = False; S.cycles.diffuse_bounces = 4; os.makedirs(a.out, exist_ok=True)
+    # in strada: visto da dietro a DIST metri, con gli stessi occhi dei filmati (1,75 m da terra), fondo trasparente e ombra a terra
+    DIST, EYE, UP = 10.0, 1.75, 45.0; az = -90 + a.sole; sky(f'{a.ris}/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky.hdr', math.radians(-34.3 - az), 0.75); sun(az, UP, 5.5)
+    me = bpy.data.meshes.new('terra'); me.from_pydata([(-9, -9, 0), (9, -9, 0), (9, 9, 0), (-9, 9, 0)], [], [(0, 1, 2, 3)]); g = Mat('terra'); me.materials.append(g.finish((0.16, 0.155, 0.15), 0.9)); g = link(bpy.data.objects.new('terra', me)); g.is_shadow_catcher = True
+    eye.location = (0, DIST, EYE); eye.rotation_quaternion = Vector((0, -1, 0)).to_track_quat('-Z', 'Y'); every = np.concatenate([x[k] for x in poses[::3] for k in range(len(raw))]); every = every[every[:, 2] > -0.05]; r = math.radians(az); cast = every - np.outer(every[:, 2] / math.tan(math.radians(UP)), (math.cos(r), math.sin(r), 0)); cast[:, 2] = 0
+    q = np.concatenate([every, cast]); u, v = -q[:, 0] / (DIST - q[:, 1]), (q[:, 2] - EYE) / (DIST - q[:, 1]); lo, hi = np.array([u.min(), v.min()]) - 0.006, np.array([u.max(), v.max()]) + 0.006; PX = W / (hi[0] - lo[0]); H = round((hi[1] - lo[1]) * PX / 2) * 2
+    cam.sensor_fit = 'HORIZONTAL'; cam.angle = 2 * math.atan((hi[0] - lo[0]) / 2); cam.shift_x, cam.shift_y = (lo[0] + hi[0]) / 2 / (hi[0] - lo[0]), (lo[1] + hi[1]) / 2 / (hi[0] - lo[0])
+    os.makedirs(a.out, exist_ok=True); json.dump({'w': W, 'h': H, 'metres': float((hi[0] - lo[0]) * DIST), 'x': float(-lo[0] / (hi[0] - lo[0])), 'y': float((hi[1] + EYE / DIST) / (hi[1] - lo[1]))}, open(f'{a.out}/misure.json', 'w'))
+setup(W, H, a.campioni, 24, a.gpu, 0.35); S = bpy.context.scene; S.render.use_motion_blur = False; EXT = 'png' if ROAD else 'jpg'
+if ROAD: S.render.film_transparent = True; S.render.image_settings.file_format = 'PNG'; S.render.image_settings.color_mode = 'RGBA'
+S.cycles.diffuse_bounces = 4; os.makedirs(a.out, exist_ok=True)
 for f in range(a.da, N if a.a is None else a.a):
-    out = f'{a.out}/{f:05d}.jpg'
+    out = f'{a.out}/{f:05d}.{EXT}'
     if os.path.exists(out): continue
     t = time.time()
     for me, first, k in body: me.vertices.foreach_set('co', poses[f][k][first].astype(np.float32).ravel()); me.update()
-    follow(f); S.cycles.seed = 7; S.render.filepath = out + '.tmp.jpg'; bpy.ops.render.render(write_still=True); os.replace(out + '.tmp.jpg', out); print(f, round(time.time() - t, 1), 's', flush=True)
+    follow(f); S.cycles.seed = 7; S.render.filepath = out + f'.tmp.{EXT}'; bpy.ops.render.render(write_still=True); os.replace(out + f'.tmp.{EXT}', out); print(f, round(time.time() - t, 1), 's', flush=True)

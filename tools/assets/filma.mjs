@@ -2,6 +2,7 @@
 //   strada:     node tools/assets/filma.mjs strada <costa|alpi> [secondi=60] [metro di partenza=300]        
 //     Con LEGGERO=1 usa la grafica ridotta in 1280x720 (circa un secondo a immagine); senza, quella alta in Full HD (sei secondi).
 //     Usa un solo processore: con PARTE=0/4, PARTE=1/4 e così via si lancia in più copie insieme; se il video manca, si rilancia senza PARTE.
+//   tracce:     node tools/assets/filma.mjs tracce <costa|alpi>   (dove cadono avatar e istruttore nel filmato della strada, senza calcolare immagini)
 //   istruttore: node tools/assets/filma.mjs istruttore <giulia|marco> <bike|elliptical|treadmill|rower>
 // La strada finisce sfumando nel suo inizio; l'istruttore compie un numero intero di cicli. Le velocità sono in src/world/filmati.ts.
 // Dalla 0.3.0 l'istruttore dell'app lo calcola Blender: tools/filmati/istruttori.sh.
@@ -10,9 +11,9 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [what, a, x, y] = process.argv.slice(2), dir = process.env.CARTELLA ?? 'public/filmati', road = what === 'strada', light = road && !!process.env.LEGGERO, FPS = road ? 24 : 30, W = light ? 1280 : road ? 1920 : 800, H = light ? 720 : road ? 1080 : 500, kind = road ? 'bike' : x, coach = road ? 'giulia' : a, scene = road ? a : 'studio';
+const [what, a, x, y] = process.argv.slice(2), dir = process.env.CARTELLA ?? 'public/filmati', trace = what === 'tracce', road = what === 'strada' || trace, light = road && (trace || !!process.env.LEGGERO), FPS = road ? 24 : 30, W = light ? 1280 : road ? 1920 : 800, H = light ? 720 : road ? 1080 : 500, kind = road ? 'bike' : x, coach = road ? 'giulia' : a, scene = road ? a : 'studio';
 const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 }); p.on('pageerror', (e) => console.log(e.message));
-await p.goto(`http://localhost:5173/tools/dev/mondo.html?s=${scene}&k=${kind}&c=${coach}&d=${road ? y ?? 300 : 0}&v=istruttore${light ? '&q=auto&tv=1' : ''}`); await p.evaluate(() => window.ready);
+await p.goto(`http://localhost:${process.env.PORTA ?? 5173}/tools/dev/mondo.html?s=${scene}&k=${kind}&c=${coach}&d=${road ? y ?? 300 : 0}&v=istruttore${light ? '&q=auto&tv=1' : ''}`); await p.evaluate(() => window.ready);
 const { ROAD_KMH, RHYTHM } = await p.evaluate(async () => { const m = await import('/src/world/filmati.ts'); return { ROAD_KMH: m.ROAD_KMH, RHYTHM: m.RHYTHM }; });
 // The instructor's cadence is 0.985 of the athlete's; an elliptical counts two steps a turn, a runner two steps a stride.
 const perTurn = kind === 'elliptical' || kind === 'treadmill' ? 120 : 60, rhythm = RHYTHM[kind], turns = kind === 'rower' ? 2 : 4, n = road ? Math.round(Number(x ?? 60) * FPS) : Math.round((turns * perTurn / rhythm) * FPS), fade = road ? FPS : 8;
@@ -27,6 +28,18 @@ await p.evaluate(({ road, light, kmh, cadence, W, H }) => {
   const full = (window.s.full = !light), r = full ? w.composer.render : w.renderer.render; if (full) w.composer.render = () => {}; else w.renderer.render = () => {};
   for (let i = 0; i < 60; i++) w.frame(1 / 30, window.s); if (full) w.composer.render = r; else w.renderer.render = r;
 }, { road, light, kmh: road ? ROAD_KMH : 20, cadence: road ? 60 : rhythm / 0.985, W, H });
+if (trace) {
+  const spots = await p.evaluate(({ n, FPS }) => {
+    const w = window.w, V = w.camera.position.constructor, rows = [], far = [6.8, 9.8], half = Math.tan(25 * Math.PI / 180); let turn = 0; w.renderer.render = () => {};
+    for (let i = 0; i <= n; i++) {
+      w.frame(1 / FPS, window.s); if (i < FPS || i % (FPS / 2)) continue; w.camera.updateMatrixWorld(); const row = [], c = w.camera.matrixWorld.elements;
+      for (const [d, s] of [[far[0], 1.45], [far[1], -0.35]]) { const q = new V(); w.route.at(w.distance + d, s, q); q.sub(w.camera.position); const x = q.x * c[0] + q.y * c[1] + q.z * c[2], y = q.x * c[4] + q.y * c[5] + q.z * c[6], z = -(q.x * c[8] + q.y * c[9] + q.z * c[10]); row.push(+(0.5 + x / z / half / 2 * 9 / 16).toFixed(4), +(0.5 - y / z / half / 2).toFixed(4)); }
+      rows.push(row); const h = w.route.heading(w.distance); turn = Math.atan2(w.sun.position.x - w.sun.target.position.x, w.sun.position.z - w.sun.target.position.z) - h;
+    }
+    return { focal: +(9 / 16 / half / 2).toFixed(4), far, every: 0.5, spots: rows, sole: Math.round(turn * 180 / Math.PI) };
+  }, { n, FPS });
+  const { sole, ...rest } = spots; writeFileSync(`${dir}/${scene}.json`, JSON.stringify(rest)); console.log(scene, rest.spots.length, rest.spots[0], rest.spots.at(-1), 'sole a sinistra di', sole, 'gradi'); await b.close(); process.exit(0);
+}
 const out = `${dir}/${road ? scene : `${coach}-${kind}`}.mp4`, chain = `[0:v]split=3[a][b][c];[a]trim=start_frame=${fade}:end_frame=${n},setpts=PTS-STARTPTS[m];[b]trim=start_frame=${n}:end_frame=${n + fade},setpts=PTS-STARTPTS[t];[c]trim=start_frame=0:end_frame=${fade},setpts=PTS-STARTPTS[h];[t][h]xfade=transition=fade:duration=${fade / FPS}:offset=0[x];[m][x]concat=n=2:v=1[v]`;
 // Le immagini restano in una cartella temporanea: se il lavoro si interrompe, rilanciandolo riprende da dove era.
 const tmp = `${tmpdir()}/filma-${road ? scene + (light ? '' : '-alta') : `${coach}-${kind}`}`, name = (i) => `${tmp}/${String(i).padStart(5, '0')}.jpg`; mkdirSync(tmp, { recursive: true }); mkdirSync(dir, { recursive: true });
