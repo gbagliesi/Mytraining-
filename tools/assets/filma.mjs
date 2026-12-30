@@ -1,6 +1,7 @@
 // Filma le scene per i televisori, che riproducono un video molto meglio di quanto calcolino il 3D. Serve `npm run dev`.
 //   strada:     node tools/assets/filma.mjs strada <costa|alpi> [secondi=60] [metro di partenza=300]        
-//     Con LEGGERO=1 usa la grafica ridotta in 1280x720 (circa un secondo a immagine); senza, quella alta in Full HD.
+//     Con LEGGERO=1 usa la grafica ridotta in 1280x720 (circa un secondo a immagine); senza, quella alta in Full HD (sei secondi).
+//     Usa un solo processore: con PARTE=0/4, PARTE=1/4 e così via si lancia in più copie insieme; se il video manca, si rilancia senza PARTE.
 //   istruttore: node tools/assets/filma.mjs istruttore <giulia|marco> <bike|elliptical|treadmill|rower>
 // La strada finisce sfumando nel suo inizio; l'istruttore compie un numero intero di cicli. Le velocità sono in src/world/filmati.ts.
 // Per l'istruttore, dai fotogrammi si fa poi il foglio usato dall'app: istruttore.py.
@@ -29,14 +30,15 @@ await p.evaluate(({ road, light, kmh, cadence, W, H }) => {
 const out = `${dir}/${road ? scene : `${coach}-${kind}`}.mp4`, chain = `[0:v]split=3[a][b][c];[a]trim=start_frame=${fade}:end_frame=${n},setpts=PTS-STARTPTS[m];[b]trim=start_frame=${n}:end_frame=${n + fade},setpts=PTS-STARTPTS[t];[c]trim=start_frame=0:end_frame=${fade},setpts=PTS-STARTPTS[h];[t][h]xfade=transition=fade:duration=${fade / FPS}:offset=0[x];[m][x]concat=n=2:v=1[v]`;
 // Le immagini restano in una cartella temporanea: se il lavoro si interrompe, rilanciandolo riprende da dove era.
 const tmp = `${tmpdir()}/filma-${road ? scene + (light ? '' : '-alta') : `${coach}-${kind}`}`, name = (i) => `${tmp}/${String(i).padStart(5, '0')}.jpg`; mkdirSync(tmp, { recursive: true }); mkdirSync(dir, { recursive: true });
-const t0 = Date.now(); let made = 0;
+const [part, parts] = (process.env.PARTE ?? '0/1').split('/').map(Number), t0 = Date.now(); let made = 0;
 for (let i = 0; i < n + fade; i++) {
-  const skip = existsSync(name(i)), s = await p.evaluate(({ f, skip }) => {
+  const skip = i % parts !== part || existsSync(name(i)), s = await p.evaluate(({ f, skip }) => {
     const w = window.w, o = window.s.full ? w.composer : w.renderer, r = o.render; if (skip) o.render = () => {};
     w.frame(1 / f, window.s); if (skip) { o.render = r; return ''; } return w.canvas.toDataURL('image/jpeg', 0.95);
   }, { f: FPS, skip });
   if (!skip) { writeFileSync(`${name(i)}.x`, Buffer.from(s.split(',')[1], 'base64')); renameSync(`${name(i)}.x`, name(i)); if (++made % 100 === 0) console.log(out, i + 1, 'di', n + fade, Math.round((Date.now() - t0) / made), 'ms a immagine'); }
 }
 await b.close();
+for (let i = 0; i < n + fade; i++) if (!existsSync(name(i))) { console.log('parte', part, 'pronta: il video lo monta chi finisce per ultimo'); process.exit(0); }
 await new Promise((r) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${tmp}/%05d.jpg`, '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', road ? '24' : '22', '-maxrate', light || !road ? '3500k' : '7000k', '-bufsize', '14000k', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-level', '4.0', '-g', '48', '-movflags', '+faststart', out], { stdio: 'inherit' }).on('close', r));
 console.log(out, 'fatto', n, 'immagini,', Math.round((Date.now() - t0) / 1000), 's');
