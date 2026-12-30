@@ -104,7 +104,7 @@ function groundMaterial(def: OutdoorDef, t: Textures, lite: boolean) {
         vec3 dirt = two(tDirt, vW.xz * 0.27, gNear) * vec3(2.5, 2.35, 2.1);
         vec3 w3 = pow(abs(N), vec3(5.0)); w3 /= w3.x + w3.y + w3.z;
         #ifdef LITE
-        vec3 rock = tri(tRock, vW * 0.017 + 0.3, w3) * uRockTint;
+        vec3 rock = ${def.id === 'alpi' ? 'mix(tri(tRock, vW * 0.0057 + big * 0.35, w3), tri(tRock, vW * 0.031 + 0.3, w3), 0.25 + 0.5 * gNear) * (0.78 + 0.44 * big.g)' : 'tri(tRock, vW * 0.017 + 0.3, w3)'} * uRockTint;
         #else
         // Three sizes of the same stone, none a multiple of another: a mountain seen whole must not show the tile.
         vec3 bend = vec3(texture2D(tNoise, vW.xz * 0.0011).rg, texture2D(tNoise, vW.zy * 0.0013).r) * 9.0;

@@ -43,7 +43,7 @@ export interface Profile {
   avatar: 'atleta_f' | 'atleta_m';
   voice: boolean;
   sound: boolean;
-  quality: 'auto' | 'alta' | 'media' | 'bassa' | 'ferma';
+  quality: 'auto' | 'alta' | 'media' | 'bassa' | 'filmata' | 'ferma';
 }
 
 export const DEFAULT_PROFILE: Profile = {

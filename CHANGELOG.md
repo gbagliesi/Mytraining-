@@ -1,5 +1,10 @@
 # Novità
 
+## 0.2.4 (30 dicembre 2026)
+
+- L'istruttore nel riquadro non è più un secondo video ma una sequenza di immagini: molte TV riproducono un solo video per volta, e sulla Fire Stick il riquadro restava vuoto.
+- La scelta Filmata c'è anche su telefono, tablet e computer: in Profilo, Qualità grafica. Consuma meno batteria del 3D e serve la rete.
+
 ## 0.2.3 (30 dicembre 2026)
 
 - Fire TV: la scena non è più calcolata dalla Stick, che non ce la fa, ma riprodotta come video. L'istruttore tiene il tuo ritmo e si ferma con te; la strada per ora è un'immagine ferma. In Profilo, Qualità grafica si sceglie tra Filmata, Ferma e 3D.

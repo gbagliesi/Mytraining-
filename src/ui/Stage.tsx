@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { isTv, sceneMode } from '../app/tv';
-import { TvFilm } from './TvFilm';
+import { FilmedScene } from './FilmedScene';
 import type { Tour } from '../core/tour';
 import type { Engine } from '../app/engine';
 import type { Profile, MachineKind } from '../core/types';
@@ -48,5 +48,5 @@ export function Stage({ scene, kind, view, profile, place, titled, active, onFai
     return () => { dead = true; stage.tour = undefined; };
   }, [still, active, place, scene]);
   useEffect(() => { world?.setView(view); if (world) world.lift = titled ? 0.13 : 0; }, [world, view, titled]);
-  return <div className={`stage stage-${place}`} data-ready={(still || (ready && open)) || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}>{mode === 'filmata' && active && <TvFilm scene={scene} kind={kind} coach={profile.coach} boxed={place === 'riquadro'} state={() => stage.engine?.world} />}{!still && <canvas key={`${profile.quality}-${lost}`} ref={canvas} />}{!ready && open && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
+  return <div className={`stage stage-${place}`} data-ready={(still || (ready && open)) || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}>{mode === 'filmata' && active && !titled && <FilmedScene scene={scene} kind={kind} coach={profile.coach} boxed={place === 'riquadro'} state={() => stage.engine?.world} />}{!still && <canvas key={`${profile.quality}-${lost}`} ref={canvas} />}{!ready && open && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
 }

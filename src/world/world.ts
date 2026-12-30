@@ -68,7 +68,7 @@ export class World {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: tv && quality === 'auto', powerPreference: 'high-performance' })); r.info.autoReset = false; // several passes make one frame
     this.auto = quality === 'auto';
     const weak = (navigator.hardwareConcurrency ?? 4) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
-    this.tier = quality === 'auto' ? (tv ? 'tv' : weak ? 'media' : 'alta') : quality === 'ferma' ? 'bassa' : quality; this.lite = this.tier === 'tv';
+    this.tier = quality === 'auto' ? (tv ? 'tv' : weak ? 'media' : 'alta') : quality === 'ferma' || quality === 'filmata' ? 'bassa' : quality; this.lite = this.tier === 'tv';
     this.ratio = this.ceiling();
     r.toneMapping = THREE.CustomToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const q = TIERS[this.tier];

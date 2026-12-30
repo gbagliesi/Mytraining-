@@ -2,6 +2,7 @@
 //   strada:     node tools/assets/filma.mjs strada <costa|alpi> [secondi=60] [metro di partenza=300]        (circa un secondo a immagine)
 //   istruttore: node tools/assets/filma.mjs istruttore <giulia|marco> <bike|elliptical|treadmill|rower>
 // La strada finisce sfumando nel suo inizio; l'istruttore compie un numero intero di cicli. Le velocità sono in src/world/filmati.ts.
+// Per l'istruttore, dai fotogrammi si fa poi il foglio usato dall'app: istruttore.py.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
