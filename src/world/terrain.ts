@@ -92,7 +92,10 @@ function groundMaterial(def: OutdoorDef, t: Textures) {
         grass *= 0.72 + 0.56 * mid.b;
         vec3 dirt = two(tDirt, vW.xz * 0.27, gNear) * vec3(2.5, 2.35, 2.1);
         vec3 w3 = pow(abs(N), vec3(5.0)); w3 /= w3.x + w3.y + w3.z;
-        vec3 rock = mix(tri(tRock, vW * 0.017 + 0.3, w3), tri(tRock, vW * 0.12, w3), 0.35 + 0.3 * gNear) * uRockTint;
+        // Three sizes of the same stone, none a multiple of another: a mountain seen whole must not show the tile.
+        vec3 bend = vec3(texture2D(tNoise, vW.xz * 0.0011).rg, texture2D(tNoise, vW.zy * 0.0013).r) * 9.0;
+        vec3 rock = mix(mix(tri(tRock, vW * 0.0043 + bend * 0.05, w3), tri(tRock, vW * 0.017 + 0.3 + bend * 0.12, w3), 0.3 + 0.35 * gNear), tri(tRock, vW * 0.12, w3), 0.12 + 0.5 * gNear) * uRockTint;
+        rock *= 0.82 + 0.36 * texture2D(tNoise, vW.xz * 0.0021 + vW.y * 0.0009).g;
         float band = texture2D(tNoise, vec2(vW.x * 0.0006 + vW.z * 0.0004, h * 0.011 + big.r * 0.12)).r;
         rock *= mix(1.0, 0.62 + 0.8 * band, uP.w);
         vec3 sand = two(tSand, vW.xz * 0.21, gNear) * 0.92;

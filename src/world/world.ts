@@ -137,7 +137,7 @@ export class World {
     if (this.speed < 0.05) this.speed = 0; if (this.cadence < 1) this.cadence = 0;
     this.distance += (this.speed / 3.6) * dt; this.speaking = Math.max(0, this.speaking - dt);
     this.reach += (this.reachGoal - this.reach) * (1 - Math.exp(-dt * 5)); if (this.reachGoal && this.speaking <= 0) this.reachGoal = 0;
-    this.place(dt); this.studio?.update(this.distance, this.effort); this.veg?.update(this.camera.position);
+    this.place(dt); this.studio?.update(this.effort); this.veg?.update(this.camera.position);
     this.renderer.info.reset(); this.composer.render(dt);
   }
 

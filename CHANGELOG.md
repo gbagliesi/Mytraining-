@@ -1,5 +1,13 @@
 # Novità
 
+## 0.2.0 (30 dicembre 2026)
+
+- Ritmo e battito in grande. Accanto alle pedalate (o ai passi) e ai watt c'è l'obiettivo, con una freccia che dice se aumentare o rallentare e un segno di spunta quando va bene. Il battito mostra le cinque zone.
+- Allenamento libero: più e meno spostano la resistenza di un livello alla volta e il numero sullo schermo la segue, su ellittica e cyclette.
+- L'obiettivo di pedalate cresce con l'intensità del blocco.
+- Voce nuova: Giulia e Marco parlano con frasi registrate da una voce neurale, uguali su ogni dispositivo e disponibili anche senza rete.
+- Grafica: roccia delle montagne senza trama ripetuta, alberi dai colori naturali anche in controluce, attrezzi meno lucidi, vetrata sul lago nello studio.
+
 ## 0.1.6 (27 dicembre 2026)
 
 - Orologio e attrezzo ricordati. Finché l'app resta aperta basta il pulsante Ricollega. Attivando una volta un'impostazione di Chrome (spiegata in Attrezzi), l'app li aspetta anche dopo la chiusura e li collega da sola quando li sente. Sulla Fire TV non serve l'impostazione.

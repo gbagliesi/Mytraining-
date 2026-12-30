@@ -4,14 +4,15 @@ App di allenamento per cyclette, tapis roulant, ellittica e vogatore. Si pedala,
 
 ## Stato
 
-Versione 0.1.6. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
+Versione 0.2.0. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
 
 Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da telefono, tablet e TV, uso senza rete, compilazione dell'app per la Stick.
 
 **Da provare su dispositivi veri:**
 
 - [ ] Cyclette Toputure: collegamento e lettura di velocità, cadenza e watt.
-- [ ] Ellittica skandika Ares: si presenta come HT più dieci cifre e usa il protocollo Delightech (`src/core/delightech.ts`), non iConsole+. È la variante più vecchia (pagine 0x20 e 0x30, senza watt), ricavata dai messaggi della macchina vera del 27 dicembre 2026 e letta dalla 0.1.3. Da confermare: l'allenamento parte e segue i pedali, la resistenza cambia davvero dai comandi dell'app, i tasti della console restano utilizzabili. Se non va, in Attrezzi c'è Copia diagnosi.
+- [x] Ellittica skandika Ares, 30 dicembre 2026: l'allenamento parte e più/meno cambiano la resistenza. Si presenta come HT più dieci cifre e usa il protocollo Delightech (`src/core/delightech.ts`), variante vecchia: pagine 0x20 e 0x30, senza watt, livello non riferito (l'app mostra quello chiesto, non quello cambiato dalla console).
+- [ ] Voce registrata e nuovi riquadri di ritmo e battito (0.2.0): giudizio a orecchio e a occhio sulla macchina.
 - [ ] Pixel Watch 5: trasmissione del battito.
 - [ ] Fire TV Stick: installazione, telecomando, fluidità, Bluetooth.
 - [ ] Un percorso reale completo di Van Gestel, in particolare quelli in AV1 su iPad.
@@ -83,6 +84,7 @@ I dati restano sul dispositivo. L'app non ha server né account. Da Profilo si s
 
 ## Licenze di terzi
 
+- Voce dell'istruttore: registrazioni prodotte con [Kokoro-82M](https://github.com/hexgrad/kokoro) (Apache 2.0). Si rigenerano con `node tools/assets/voce.mjs <python> <cartella modello>` ogni volta che cambia una frase; una frase senza registrazione usa la voce del dispositivo.
 - Personaggi: [ara3d](https://github.com/olatunde85/3d-gen) (MIT), da MakeHuman (CC0).
 - Movimenti: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 - Alberi, rocce, fiori, prato e terra: [ez-tree](https://github.com/dgreenheck/ez-tree) (MIT).

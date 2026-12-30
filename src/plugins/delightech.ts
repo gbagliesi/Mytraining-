@@ -18,6 +18,7 @@ export const delightechPlugin: MachinePlugin = {
       if (now - asked > 3000) level = r.level;
       emit({ resistance: r.level, ...(now - moved > 4000 ? { speedKmh: 0, cadence: 0, power: 0 } : {}) });
     });
+    emit({ resistance: level });
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
     await g.write(SERVICE, WRITE, delightech.hello()); await pause(300);
     void (async () => {
@@ -28,12 +29,12 @@ export const delightechPlugin: MachinePlugin = {
       }
     })();
     return {
-      kind, capabilities: { ...NO_CONTROL, resistance: true },
+      kind, levels: LEVELS, capabilities: { ...NO_CONTROL, resistance: true },
       async apply(t) {
         if (t.resistance === undefined) return;
         if (performance.now() - answered > 4000) throw new Error('La macchina non risponde.');
         const next = Math.max(1, Math.min(LEVELS, Math.round(1 + (LEVELS - 1) * t.resistance)));
-        if (next !== level) { level = next; asked = performance.now(); }
+        if (next !== level) { level = next; asked = performance.now(); emit({ resistance: level }); } // the older console never tells its level
       },
       async start() { /* the person starts the machine */ }, async release() { /* the level stays as it is */ }, close() { alive = false; },
     };

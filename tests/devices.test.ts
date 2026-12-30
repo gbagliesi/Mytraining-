@@ -50,7 +50,8 @@ describe('collegamento con le macchine', () => {
     const hx = (t: string) => bytes(...t.split(' ').map((x) => parseInt(x, 16))); let tell = (_: DataView) => {}, n = 0, now = ['20 30 00 38 00 12 00 02 00 00 00 9c', '20 20 01 41 00 12 00 02 00 00 00 96', '20 05 0a 04 48 f2'];
     const gatt: Gatt = { name: 'HT1704210060', has: async (s) => fullUuid(s) === fullUuid('fff0'), read: async () => bytes(), subscribe: async (_, __, f) => { tell = f; }, write: async (_, __, d) => { if (d[0] === 0x20) tell(hx(now[n++ % 3])); } };
     const { hub } = hubWith(gatt), p = hub.connectMachine('elliptical'); await later(400); await p; const e = engineOn(hub, 'elliptical'); await ride(e, 4);
-    expect(e.hud.status).toBe('corre'); expect(hub.sample()).toMatchObject({ speedKmh: 14.1, cadence: 76, kcal: 2 }); expect(hub.sample()!.power).toBeUndefined(); expect(hub.sample()!.resistance).toBeUndefined();
+    expect(e.hud.status).toBe('corre'); expect(hub.sample()).toMatchObject({ speedKmh: 14.1, cadence: 76, kcal: 2 }); expect(hub.sample()!.power).toBeUndefined(); expect(hub.sample()!.resistance).toBe(9);
+    const f = engineOn(hub, 'elliptical', WORKOUTS[0]); await ride(f, 2); f.adjust(1); expect(f.hud.line).toBe('Livello 10 di 24'); await ride(f, 1); expect(f.hud.live.resistance).toBe(10); f.adjust(-1); f.adjust(-1); await ride(f, 1); expect(f.hud.live.resistance).toBe(8);
     now = ['20 30 00 00 00 18 00 03 00 00 00 6b', '20 20 00 00 00 18 00 03 00 00 00 5b', '20 30 00 38 00 12 00 02 00 00 00 00']; await ride(e, 2); expect(e.world.cadence).toBe(0); await ride(e, 6); expect(e.hud.status).toBe('attesa'); await hub.disconnectMachine();
   });
   it('la pedalata sullo schermo rallenta con quella vera, anche se la macchina manda solo la velocità o smette di trasmettere', async () => {
@@ -62,6 +63,10 @@ describe('collegamento con le macchine', () => {
     const m = standardMachine(0x2ad2, 0x2004, { 0x2ad6: bytes(10, 0, 240, 0, 10, 0) }), { hub } = hubWith(m.gatt), p = hub.connectMachine('bike'); await later(500); await p; const level = () => m.sent.filter((x) => x[0] === 4).at(-1)![1];
     const e = engineOn(hub, 'bike'); await ride(e, 3, m.move); const was = level(), goal = e.hud.targets.power!; e.adjust(2); expect(e.hud.line).toMatch(/^Intensità 110%/); await ride(e, 2, m.move); expect(level()).toBeGreaterThan(was); expect(e.hud.targets.power!).toBeGreaterThan(goal);
     const f = engineOn(hub, 'bike', WORKOUTS[0]); await ride(f, 3, m.move); const n = m.sent.length; await ride(f, 2, m.move); expect(m.sent.length).toBe(n); f.adjust(1); await ride(f, 2, m.move); expect(m.sent.length).toBeGreaterThan(n);
+  });
+  it('una cyclette che non dice il livello, o dice sempre zero, mostra quello chiesto', async () => {
+    const m = standardMachine(0x2ad2, 0x2004, { 0x2ad6: bytes(10, 0, 240, 0, 10, 0) }), { hub } = hubWith(m.gatt), p = hub.connectMachine('bike'); await later(500); await p; const go = () => m.say(0x20, 0, 0xe8, 3, 0, 0);
+    const f = engineOn(hub, 'bike', WORKOUTS[0]); await ride(f, 2, go); f.adjust(1); await ride(f, 2, go); const one = f.hud.live.resistance!; expect(one).toBeGreaterThan(0); f.adjust(1); await ride(f, 2, go); expect(f.hud.live.resistance!).toBeGreaterThan(one);
   });
   it('un profilo fa salire e scendere la resistenza e dura quanto si sceglie', async () => {
     for (const w of PROFILES) expect(duration(sized(w, 35))).toBeCloseTo(2100);

@@ -17,7 +17,7 @@ export interface Rig {
 }
 
 const mat = {
-  frame: (c: number) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.34, metalness: 0.25, clearcoat: 1, clearcoatRoughness: 0.12 }),
+  frame: (c: number) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.42, metalness: 0.2, clearcoat: 0.25, clearcoatRoughness: 0.4, specularIntensity: 0.5 }),
   black: () => new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.55, metalness: 0.2 }),
   rubber: () => new THREE.MeshStandardMaterial({ color: 0x131313, roughness: 0.92 }),
   steel: () => new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.26, metalness: 1 }),
@@ -169,7 +169,7 @@ export function ellipticalBike(d: Dims, color: number): Rig {
   const gripAt = (s: number) => V(s * 0.23, stemTop.y + 0.02, stemTop.z - 0.02);
   g.add(tube(stemTop, stemTop.clone().add(V(0, 0.02, 0.05)), 0.016, bl), curve([gripAt(-1).add(V(0, 0, -0.06)), V(-0.18, stemTop.y + 0.02, stemTop.z + 0.05), V(0.18, stemTop.y + 0.02, stemTop.z + 0.05), gripAt(1).add(V(0, 0, -0.06))], 0.0145, new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.85 })));
   const w1 = wheel(R1, 16, bl, 0.02), w2 = wheel(R2, 18, bl, 0.02); w1.position.copy(rear); w2.position.copy(front); g.add(w1, w2);
-  const arms = [1, -1].map((s) => { const q = new THREE.Group(); q.add(box(0.1, 0.018, 0.34, V(0, -0.008, -0.02), bl, 0.008), box(0.07, 0.035, 1, V(0, -0.028, 0), fr, 0.01), new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 16).rotateZ(Math.PI / 2), mat.dark())); g.add(q); return { q, s }; });
+  const arms = [1, -1].map((s) => { const q = new THREE.Group(); q.add(box(0.1, 0.018, 0.34, V(0, -0.008, -0.02), bl, 0.008), box(0.07, 0.035, 1, V(0, -0.028, 0), mat.rubber(), 0.01), new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.05, 16).rotateZ(Math.PI / 2), mat.dark())); g.add(q); return { q, s }; });
   const cr = new THREE.Group(); cr.position.copy(crank); cr.add(new THREE.Mesh(axleX(new THREE.CylinderGeometry(0.075, 0.075, 0.006, 48)), mat.dark())); g.add(cr);
   finish(g);
   return {

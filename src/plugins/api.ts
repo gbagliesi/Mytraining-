@@ -7,6 +7,8 @@ export const NO_CONTROL: Capabilities = { speed: false, incline: false, resistan
 export interface MachineLink {
   kind: MachineKind;
   capabilities: Capabilities;
+  /** How many resistance levels the machine has, when they are counted from one. */
+  levels?: number;
   /** Asks the machine for new targets. Only what it supports is sent. */
   apply(t: Targets): Promise<void>;
   /** Called when a workout begins or resumes, before the machine sends any movement. */

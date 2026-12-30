@@ -39,7 +39,8 @@ export function threshold(kind: MachineKind, p: Profile) {
   return {
     power: Math.round(p.weightKg * k * (kind === 'bike' ? mix(1.1, 4.3) : kind === 'rower' ? mix(0.9, 3.4) : mix(0.9, 3.2))),
     speedKmh: Math.round(mix(6, 16.5) * (k === 1 ? 1 : 0.92) * 10) / 10,
-    cadence: { bike: 88, treadmill: 165, elliptical: 130, rower: 26 }[kind],
+    // Beginners turn more slowly: a goal nobody at their level reaches is only discouraging.
+    cadence: Math.round({ bike: mix(68, 95), treadmill: 165, elliptical: mix(84, 140), rower: mix(20, 30) }[kind]),
   };
 }
 

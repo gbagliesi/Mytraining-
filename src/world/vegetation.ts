@@ -9,6 +9,7 @@ import type { OutdoorDef, Species } from './scenes';
 const SPECIES = Object.keys(atlas) as Species[];
 const NEAR = 56, NEAR_BUSH = 26, MAX_NEAR = 44, CHUNK = 14, REACH = 5;
 
+const LEAF: Partial<Record<Species, [number, number, number]>> = { cypress: [0.34, 0.4, 0.42], umbrella: [0.62, 0.68, 0.6], olive: [0.8, 0.82, 0.86], oak: [0.72, 0.74, 0.7], bush: [0.75, 0.78, 0.7] };
 const reach = (sp: number) => (SPECIES[sp] === 'bush' ? NEAR_BUSH : NEAR);
 
 interface Tree { x: number; y: number; z: number; s: number; rot: number; sp: number }
@@ -59,7 +60,7 @@ export class Vegetation {
     const pos = new Float32Array(n * 4), cell = new Float32Array(n * 4), r = rng(3);
     this.trees.forEach((t, i) => { const c = atlas[SPECIES[t.sp]]; pos.set([t.x, t.y, t.z, c.size * t.s], i * 4); cell.set([c.x, c.y, r(), reach(t.sp)], i * 4); });
     g.setAttribute('iPos', new THREE.InstancedBufferAttribute(pos, 4)); this.cells = new THREE.InstancedBufferAttribute(cell, 4); g.setAttribute('iCell', this.cells); g.instanceCount = n;
-    const m = new THREE.MeshStandardMaterial({ map: tex.atlas, roughness: 1, envMapIntensity: 0.9, alphaTest: 0.42, side: THREE.DoubleSide, alphaToCoverage: true });
+    const m = new THREE.MeshStandardMaterial({ map: tex.atlas, roughness: 1, envMapIntensity: 2.1, alphaTest: 0.42, side: THREE.DoubleSide, alphaToCoverage: true });
     m.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iPos; attribute vec4 iCell; varying float vRnd; varying float vUp; varying float vFar;')
         .replace('#include <beginnormal_vertex>', `
@@ -76,6 +77,8 @@ export class Vegetation {
           if (dith > smoothstep(-13.0, -4.0, vFar)) discard;
           #include <map_fragment>
           diffuseColor.rgb *= mix(vec3(1.0, 1.12, 0.95), vec3(1.45, 1.4, 0.98), vRnd) * mix(0.7, 1.35, vUp);`)
+        .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * mix(vec3(0.16, 0.20, 0.23), vec3(0.38, 0.38, 0.30), vUp);`) // a crown is lit all round: its far side is never black
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); // a mirrored card is not a back face
     };
     const mesh = new THREE.Mesh(g, breathe(m)); mesh.frustumCulled = false; mesh.name = 'alberi lontani'; return mesh;
@@ -88,7 +91,7 @@ export class Vegetation {
         const src = scene.getObjectByName(`${sp}_${part}`) as THREE.Mesh, geo = floatGeometry(src);
         const m = (src.material as THREE.MeshStandardMaterial).clone();
         if (part === 'leaves') {
-          m.alphaTest = 0.4; m.alphaToCoverage = true; m.envMapIntensity = 0.8;
+          m.alphaTest = 0.4; m.alphaToCoverage = true; m.envMapIntensity = 1.1; m.color.multiply(new THREE.Color(...(LEAF[sp] ?? [0.8, 0.8, 0.8]))); // the models are brighter than their own pictures seen from afar
           m.onBeforeCompile = (s) => {
             s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
               .replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND}\n transformed += vec3(0.6, 0.12, 0.4) * sway * 0.035 * length(position.xz + position.y * 0.1);`);
@@ -96,7 +99,7 @@ export class Vegetation {
             s.fragmentShader = s.fragmentShader
               .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
                 { vec3 sv = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); float back = pow(max(dot(-normalize(vViewPosition), sv), 0.0), 3.0);
-                  reflectedLight.directDiffuse += diffuseColor.rgb * (0.05 + 0.6 * back) * vec3(1.05, 1.0, 0.6); }`);
+                  reflectedLight.directDiffuse += diffuseColor.rgb * (0.04 + 0.4 * back) * vec3(1.05, 1.0, 0.6); }`);
           };
         }
         breathe(m);

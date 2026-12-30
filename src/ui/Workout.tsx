@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { Engine, type Setup } from '../app/engine';
 import { hub, keepDraft, useApp } from '../app/store';
 import { native } from '../ble/native';
-import { ZONES } from '../core/body';
 import { CADENCE_UNIT, COUNT_LABEL } from '../core/types';
 import type { Tour } from '../core/tour';
 import { PHASE_LABEL } from '../core/workouts';
@@ -13,6 +12,7 @@ import { Icon } from './icons';
 import { Dialog, Strip } from './parts';
 import { stage } from './Stage';
 import { TourMap } from './TourMap';
+import { Heart, Pace } from './Vitals';
 
 export function Workout({ setup }: { setup: Setup }) {
   const { profile, stop, showResult, addSession, say, choice, choose, hub: ble } = useApp(), film = setup.film, [quit, setQuit] = useState(false), [trouble, setTrouble] = useState(''), [tap, setTap] = useState<() => void>(), host = useRef<HTMLDivElement>(null), player = useRef<FilmPlayer>(undefined);
@@ -46,16 +46,16 @@ export function Workout({ setup }: { setup: Setup }) {
 
   const filmTour = useMemo<Tour | undefined>(() => film?.tracked ? { metres: film.track.metres, loop: false, profile: thin(film.track.points) } : undefined, [film]);
   const tour = film ? filmTour : stage.world?.tour, reached = engine.roadM;
-  const free = setup.workout.free, k = setup.kind, T = h.targets, L = h.live, manual = setup.source === 'manuale', zone = ZONES.find((z) => z.n === h.zone);
-  const goal = free ? undefined : T.power ? { v: `${T.power}`, u: 'W' } : T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : T.cadence ? { v: `${T.cadence}`, u: CADENCE_UNIT[k] } : undefined;
-  const hint = setup.source === 'macchina' && T.power && !hub.link?.capabilities.resistance && !hub.link?.capabilities.power ? 'Regola la resistenza a mano fino a raggiungere i watt.' : k === 'treadmill' && goal && setup.source === 'macchina' ? 'La velocità del nastro la cambi tu, dalla macchina.' : undefined;
-  const tell = manual || free || h.status !== 'corre' || h.miss === undefined ? undefined : h.miss < -0.1 ? 'Spingi un po\' di più' : h.miss > 0.1 ? 'Stai andando oltre' : 'In linea';
+  const free = setup.workout.free, k = setup.kind, T = h.targets, L = h.live, manual = setup.source === 'manuale';
+  // Without a machine the person follows the instructor: there is a rhythm to aim at, but nothing to compare it with.
+  const aim = !free && manual ? (T.speedKmh ? { v: num(T.speedKmh, 1), u: 'km/h' } : T.cadence ? { v: `${T.cadence}`, u: CADENCE_UNIT[k] } : undefined) : undefined, moving = h.status === 'corre', watts = !manual && k !== 'treadmill' && L.power !== undefined;
+  const hint = setup.source === 'macchina' && T.power && watts && !hub.link?.capabilities.resistance && !hub.link?.capabilities.power ? 'Regola la resistenza a mano fino a raggiungere i watt.' : k === 'treadmill' && T.speedKmh && setup.source === 'macchina' ? 'La velocità del nastro la cambi tu, dalla macchina.' : undefined;
   const next = VIEWS[(VIEWS.findIndex((v) => v.id === choice.view) + 1) % VIEWS.length];
-  const least = free ? -4 : -6, most = free ? 15 : 6;
-  const trim = <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? 'Resistenza' : 'Intensità'}</span>
-    <button type="button" aria-label={free ? 'Meno resistenza' : 'Meno intenso'} onClick={() => engine.adjust(-1)} disabled={h.trim <= least}><Icon n="minus" size={22} /></button>
-    <output>{free ? (L.resistance !== undefined ? num(L.resistance) : '–') : `${100 + h.trim * 5}%`}</output>
-    <button type="button" aria-label={free ? 'Più resistenza' : 'Più intenso'} onClick={() => engine.adjust(1)} disabled={h.trim >= most}><Icon n="plus" size={22} /></button></div>;
+  const levels = hub.link?.levels, canResist = setup.source === 'macchina' && ble.machine === 'on' && !!hub.link?.capabilities.resistance;
+  const trim = <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? (levels ? 'Livello' : 'Resistenza') : 'Intensità'}</span>
+    <button type="button" aria-label={free ? 'Meno resistenza' : 'Meno intenso'} onClick={() => engine.adjust(-1)} disabled={free ? h.resist === 0 : h.trim <= -6}><Icon n="minus" size={22} /></button>
+    <output>{free ? (L.resistance !== undefined ? num(L.resistance) : h.resist !== undefined ? `${Math.round(h.resist * 100)}%` : '–') : `${100 + h.trim * 5}%`}</output>
+    <button type="button" aria-label={free ? 'Più resistenza' : 'Più intenso'} onClick={() => engine.adjust(1)} disabled={free ? h.resist === 1 : h.trim >= 6}><Icon n="plus" size={22} /></button></div>;
   return (
     <main className={`ride ${film ? 'ride-film' : ''}`}>
       {film && <div className="film"><div ref={host} />{trouble && <p role="alert"><b>Il video non parte</b>{trouble} L'allenamento continua lo stesso.</p>}{tap && !trouble && <p><b>Il dispositivo ha fermato il video</b><button type="button" onClick={() => { tap(); setTap(undefined); }}>Avvia il video</button></p>}</div>}
@@ -71,16 +71,19 @@ export function Workout({ setup }: { setup: Setup }) {
         <p className="line" aria-live="polite">{h.line && <span>{h.line}</span>}</p>
         {tour && <TourMap tour={tour} metres={reached} />}
         <section className="panel">
+          <div className="vitals">
+            {!manual && (k === 'treadmill' ? <Pace name="Velocità" value={L.speedKmh ?? 0} unit="km/h" digits={1} goal={free ? undefined : T.speedKmh} moving={moving} /> : <Pace name={`${COUNT_LABEL[k]} al minuto`} value={L.cadence ?? 0} goal={free ? undefined : T.cadence} moving={moving} />)}
+            {watts && <Pace name="Potenza" value={L.power!} unit="W" goal={free ? undefined : T.power} moving={moving} />}
+            {aim && <div className="vital"><span className="vital-name">Obiettivo</span><div className="vital-now"><strong>{aim.v}<small>{aim.u}</small></strong></div></div>}
+            <Heart bpm={L.heartRate} zone={h.zone} profile={profile} />
+            {(!free || canResist) && trim}
+          </div>
           <div className="metrics">
-            {goal && <div className="metric goal"><span>Obiettivo</span><strong>{goal.v}<small>{goal.u}</small></strong><em>{tell ?? (T.cadence && T.power ? `${T.cadence} ${CADENCE_UNIT[k]}` : '')}</em>
-              {trim}</div>}
-            {free && setup.source === 'macchina' && ble.machine === 'on' && hub.link?.capabilities.resistance && <div className="metric goal only">{trim}</div>}
-            {!manual && L.power !== undefined && k !== 'treadmill' && <Metric n="Potenza" v={num(L.power)} u="W" />}
-            {!manual && <Metric n="Velocità" v={num(L.speedKmh ?? 0, 1)} u="km/h" />}
-            {!manual && <Metric n={`${COUNT_LABEL[k]}/min`} v={num(L.cadence ?? 0)} u="" />}
-            <Metric n="Battito" v={L.heartRate ? num(L.heartRate) : '–'} u="bpm" note={zone ? `Zona ${zone.n}, ${zone.name.toLowerCase()}` : undefined} />
-            {!manual && <Metric n="Distanza" v={km(h.distanceM)} u="km" note={h.grade ? `Pendenza ${num(h.grade, 1)}%` : undefined} />}
-            {!free && setup.source === 'macchina' && L.resistance !== undefined && <Metric n="Resistenza" v={num(L.resistance)} u="" />}
+            {!manual && k !== 'treadmill' && <Metric n="Velocità" v={num(L.speedKmh ?? 0, 1)} u="km/h" />}
+            {!manual && k === 'treadmill' && <Metric n="Passi/min" v={num(L.cadence ?? 0)} u="" />}
+            {!manual && <Metric n="Distanza" v={km(h.distanceM)} u="km" />}
+            {!manual && !!h.grade && <Metric n="Pendenza" v={num(h.grade, 1)} u="%" />}
+            {!free && setup.source === 'macchina' && L.resistance !== undefined && <Metric n="Livello" v={num(L.resistance)} u={levels ? `di ${levels}` : ''} />}
             <Metric n={COUNT_LABEL[k]} v={num(h.count)} u={h.countEstimated ? 'stima' : 'totali'} />
             <Metric n="Energia (stima)" v={num(h.kcal)} u="kcal" />
           </div>

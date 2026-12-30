@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { Textures } from './assets';
-import { air, breathe } from './atmosphere';
+import { breathe } from './atmosphere';
 import { compact } from './compact';
 
-/** Indoor studio: the instructor on a low stage in front of a wide light wall, the athlete facing them. */
+/** Indoor studio: the instructor on a low stage in front of a long window, the athlete facing them. */
 export class Studio {
   readonly group = new THREE.Group();
   readonly environment: THREE.Texture;
@@ -33,19 +33,19 @@ export class Studio {
     const stage = add(new THREE.CylinderGeometry(2.1, 2.1, 0.14, 96), std({ color: 0x23262a, roughness: 0.5 }), 0, 0.07, 0); stage.castShadow = true;
     const glow = (c: number, k: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), fog: false });
     add(new THREE.TorusGeometry(2.1, 0.012, 8, 128).rotateX(Math.PI / 2), glow(0xff5a36, 3.2), 0, 0.03, 0);
-    // Light wall: a layered dusk that drifts as you cover distance.
+    // A long window over the lake of the alpine route. The view is projected on a plane far behind the glass, so it shifts as the camera moves.
     this.wall = new THREE.ShaderMaterial({
-      fog: false, uniforms: { uTime: air.uTime, uTravel: { value: 0 }, uEffort: { value: 0.5 }, tNoise: { value: t.noise } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `varying vec2 vUv; uniform float uTime, uTravel, uEffort; uniform sampler2D tNoise;
-        float ridge(float x, float s){ return texture2D(tNoise, vec2(x * 0.11 + s, s * 1.7)).r * 0.62 + texture2D(tNoise, vec2(x * 0.43 + s, s * 2.9)).g * 0.27 + texture2D(tNoise, vec2(x * 1.7, s)).b * 0.07; }
-        void main(){ vec2 u = vUv; float x = u.x * 2.6; vec2 sun = vec2(1.62, 0.52 );
-          vec3 c = mix(vec3(1.0, 0.42, 0.18), vec3(0.10, 0.17, 0.34), smoothstep(0.15, 0.95, u.y)); c = mix(c, vec3(0.90, 0.32, 0.24), exp(-pow((u.y - 0.42) * 5.0, 2.0)) * 0.5);
-          float d = length((vec2(x, u.y) - sun) * vec2(1.0, 1.0)); c += vec3(1.0, 0.62, 0.3) * exp(-d * 5.5) * (0.6 + 0.7 * uEffort); c = mix(c, vec3(2.3, 1.55, 0.95), 1.0 - smoothstep(0.115, 0.12, d));
-          for (int i = 0; i < 5; i++) { float f = float(i), h = 0.54 - f * 0.105 + (ridge(x * (0.6 + f * 0.2) + uTravel * 0.0004 * (1.0 + f * f), f * 0.21 + 0.1) - 0.42) * (0.75 - f * 0.08); float m = 1.0 - smoothstep(h, h + 0.004, u.y);
-            c = mix(c, mix(vec3(0.72, 0.34, 0.30), vec3(0.035, 0.05, 0.075), pow((f + 0.6) / 4.6, 0.75)) * (1.0 + 0.5 * smoothstep(0.1, 0.6, u.y) * (1.0 - f * 0.2)), m); }
-          gl_FragColor = vec4(c * 0.95, 1.0); }`,
+      fog: false, uniforms: { uView: { value: t.view }, uEffort: { value: 0.5 } },
+      vertexShader: 'varying vec3 vW; varying vec2 vUv; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `varying vec3 vW; varying vec2 vUv; uniform sampler2D uView; uniform float uEffort;
+        void main(){ vec3 d = vW - cameraPosition; vec3 p = vW + d * (14.0 / max(0.4, abs(d.z)));
+          vec2 u = vec2(0.5 + p.x / 31.0, clamp(0.42 + (p.y - 1.8) / 11.3, 0.002, 0.998));
+          vec3 c = texture2D(uView, u).rgb; c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.84) * (1.4 + 0.25 * uEffort);
+          float edge = min(min(vUv.x, 1.0 - vUv.x) * 9.6, min(vUv.y, 1.0 - vUv.y) * 3.5); c *= 0.72 + 0.28 * smoothstep(0.0, 0.22, edge);
+          gl_FragColor = vec4(c, 1.0); }`,
     });
+    for (const x of [-3.2, 0, 3.2]) add(new THREE.BoxGeometry(0.06, 3.5, 0.09), dark, x, 2.25, -4.38);
+    add(new THREE.BoxGeometry(9.8, 0.05, 0.3), dark, 0, 0.48, -4.33);
     add(new THREE.PlaneGeometry(9.6, 3.5), this.wall, 0, 2.25, -4.42); add(new THREE.BoxGeometry(9.8, 3.7, 0.12), dark, 0, 2.25, -4.5);
     for (const x of [-3.4, 3.4]) add(new THREE.BoxGeometry(0.05, 0.03, 8), glow(0xfff0dc, 5), x, 4.32, 0.4);
     for (const x of [-6.93, 6.93]) add(new THREE.BoxGeometry(0.03, 0.03, 12), glow(0xff7a4e, 2.4), x, 0.12, 1);
@@ -59,5 +59,5 @@ export class Studio {
     compact(g);
   }
   dispose() { this.room.dispose(); }
-  update(travel: number, effort: number) { this.wall.uniforms.uTravel.value = travel; this.wall.uniforms.uEffort.value += (effort - this.wall.uniforms.uEffort.value) * 0.02; }
+  update(effort: number) { this.wall.uniforms.uEffort.value += (effort - this.wall.uniforms.uEffort.value) * 0.02; }
 }

@@ -137,7 +137,7 @@ export function pluginFrom(d: MachineDescriptor): MachinePlugin {
           const key = JSON.stringify(t);
           if (key === sent) return;
           if (c.power && t.power !== undefined) await send('power', t.power);
-          else if (c.resistance && t.resistance !== undefined) await send('resistance', c.resistance.min + (c.resistance.max - c.resistance.min) * t.resistance);
+          else if (c.resistance && t.resistance !== undefined) { const v = c.resistance.min + (c.resistance.max - c.resistance.min) * t.resistance; await send('resistance', v); if (!d.packets.some((p) => p.fields.resistance)) emit({ resistance: Math.round(v * 10) / 10 }); }
           if (c.incline && t.incline !== undefined) await send('incline', t.incline);
           sent = key;
         },

@@ -16,7 +16,7 @@ export interface Setup { workout: Workout; kind: MachineKind; source: Source; sc
 export interface Hud {
   status: 'attesa' | 'corre' | 'pausa' | 'fine'; t: number; total: number; index: number; block?: Block; remaining: number; next?: Block;
   targets: Targets; live: Sample; zone: number; distanceM: number; count: number; countEstimated: boolean; kcal: number; climbM: number; grade: number;
-  line?: string; trim: number; drive: number; miss?: number; trained: number;
+  line?: string; trim: number; resist?: number; drive: number; miss?: number; trained: number;
 }
 export interface EngineHooks { gesture(g: import('../coach/coach').Gesture, seconds: number): void; ended(r: SessionRecord): void; snapshot(r: SessionRecord): void }
 
@@ -51,12 +51,18 @@ export class Engine {
   /** One step is 5% of effort. */
   /** The + and − buttons: 5% of the target per press. In a free ride there is no target, so they move the machine's resistance. */
   adjust(d: number) {
-    const { workout, kind } = this.setup, free = workout.free; this.trim = Math.max(free ? -4 : -6, Math.min(free ? 15 : 6, this.trim + d)); this.touched = true;
+    const { workout, kind } = this.setup;
+    if (workout.free) {
+      // One press is one level, counted from where the machine is now.
+      const n = this.link?.levels, now = this.hud.live.resistance, from = this.resist ?? (n && now ? (now - 1) / (n - 1) : 0.25), to = Math.max(0, Math.min(1, from + d * (n && n <= 40 ? 1 / (n - 1) : 0.05)));
+      this.resist = to; this.lineLeft = 2.5; this.set({ resist: to, line: n ? `Livello ${Math.round(1 + to * (n - 1))} di ${n}` : `Resistenza al ${Math.round(to * 100)}%` }); return;
+    }
+    this.trim = Math.max(-6, Math.min(6, this.trim + d));
     const t = targetsFor(kind, this.hud.block ?? workout.blocks[0], this.profile, this.trim), goal = this.hud.targets.power === undefined && t.power ? '' : t.power ? `${t.power} W` : `${String(t.speedKmh).replace('.', ',')} km/h`;
-    this.lineLeft = 2.5; this.set({ trim: this.trim, line: free ? `Resistenza al ${Math.round(this.freeResistance * 100)}%` : `Intensità ${100 + this.trim * 5}%${goal && `, obiettivo ${goal}`}` });
+    this.lineLeft = 2.5; this.set({ trim: this.trim, line: `Intensità ${100 + this.trim * 5}%${goal && `, obiettivo ${goal}`}` });
   }
-  private touched = false;
-  private get freeResistance() { return Math.max(0.05, Math.min(1, 0.25 + this.trim * 0.05)); }
+  /** Resistance chosen by hand in a free ride, 0..1. Until then the machine keeps its own. */
+  private resist?: number;
   setDrive(v: number) { this.drive = v; this.set({ drive: v }); }
   skip() { const at = locate(this.setup.workout, this.t); if (at && at.next) this.t += at.remaining; }
 
@@ -69,7 +75,7 @@ export class Engine {
     dt = Math.min(dt, 1);
     const at = locate(workout, this.t); if (!at) { this.finish(this.recorder.seconds >= duration(workout) * 0.6); return; } // skipping to the end does not complete a programme
     const filmed = film?.tracked ? locateOnTrack(film.track, this.roadM).grade : undefined;
-    const targets: Targets = workout.free ? { incline: Math.max(0, filmed ?? 0), ...(this.touched ? { resistance: this.freeResistance } : {}) } : targetsFor(kind, at.block, this.profile, this.trim), grade = filmed ?? targets.incline ?? 0;
+    const targets: Targets = workout.free ? { incline: Math.max(0, filmed ?? 0), ...(this.resist !== undefined ? { resistance: this.resist } : {}) } : targetsFor(kind, at.block, this.profile, this.trim), grade = filmed ?? targets.incline ?? 0;
     if (at.block.level !== undefined && this.link?.capabilities.resistance) delete targets.power; // the machine follows the levels, the person only keeps the cadence
     const paused = h.status === 'pausa';
     let s: Sample | undefined;
@@ -116,7 +122,7 @@ export class Engine {
   }
   private say(l: import('../coach/coach').Line) {
     const secs = 1.6 + l.text.length * 0.065; this.lineLeft = Math.max(4, secs + 1.2); this.set({ line: l.text }); this.hooks.gesture(l.gesture, secs);
-    speak(l.text, this.profile.coach, this.profile.voice, (on) => { if (!on && !this.disposed) this.hooks.gesture(l.gesture, 0); });
+    speak(l.say ?? l.text, this.profile.coach, this.profile.voice, (on) => { if (!on && !this.disposed) this.hooks.gesture(l.gesture, 0); });
   }
   record(completed: boolean) { const { workout, sceneName, source } = this.setup; return this.recorder.finish({ workoutId: workout.id, title: workout.title, scene: sceneName, source, completed, startedAt: this.started }); }
   finish(completed: boolean) {

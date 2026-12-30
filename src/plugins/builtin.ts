@@ -26,7 +26,11 @@ class FtmsLink implements MachineLink {
   private owned = false;
   /** Commands go one after the other. A pause raises `era`, and whatever was still waiting from before it is dropped. */
   private line: Promise<unknown> = Promise.resolve(); private era = 0;
-  constructor(private g: Gatt, readonly kind: MachineKind) {}
+  /** Level asked for last. Many bikes never report theirs, or always report zero. */
+  private level?: number;
+  constructor(private g: Gatt, readonly kind: MachineKind, private emit: (s: Sample) => void) {}
+  get levels() { const r = this.ranges.resistance; return this.capabilities.resistance && r?.min === 1 && r.step === 1 ? r.max : undefined; }
+  heard(s: Sample) { if (!s.resistance && this.level !== undefined) s.resistance = this.level; this.emit(s); }
 
   async init() {
     if (!(await this.g.has(FTMS_SERVICE, FTMS_CONTROL))) return;
@@ -68,7 +72,7 @@ class FtmsLink implements MachineLink {
     if (!this.owned) this.owned = await this.command(control.request());
     if (!current()) return;
     if (!this.owned) throw new Error('La macchina non accetta comandi.');
-    for (const data of this.commands(t)) { if (!(await this.command(data))) throw new Error('Comando rifiutato.'); if (!current()) return; }
+    for (const data of this.commands(t)) { if (!(await this.command(data))) throw new Error('Comando rifiutato.'); if (data[0] === 4) { this.level = data[1] / 10; this.emit({ resistance: this.level }); } if (!current()) return; }
     this.sent = key;
   }
   private commands(t: Targets): Uint8Array[] {
@@ -101,8 +105,8 @@ const ftms: MachinePlugin = {
   kinds: MACHINE_KINDS, filters: [{ services: [FTMS_SERVICE] }], services: [FTMS_SERVICE],
   matches: (g, kind) => g.has(FTMS_SERVICE, FTMS_CHAR[kind]),
   async open(g, kind, emit) {
-    const link = new FtmsLink(g, kind);
-    await g.subscribe(FTMS_SERVICE, FTMS_CHAR[kind], (dv) => emit(parseFtms(kind, dv)));
+    const link = new FtmsLink(g, kind, emit);
+    await g.subscribe(FTMS_SERVICE, FTMS_CHAR[kind], (dv) => link.heard(parseFtms(kind, dv)));
     await link.init();
     return link;
   },

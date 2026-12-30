@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-export type Textures = Record<'grass' | 'dirt' | 'dirtN' | 'rock' | 'rockN' | 'sand' | 'asphalt' | 'asphaltN' | 'waterN' | 'noise' | 'concrete' | 'atlas', THREE.Texture>;
+export type Textures = Record<'grass' | 'dirt' | 'dirtN' | 'rock' | 'rockN' | 'sand' | 'asphalt' | 'asphaltN' | 'waterN' | 'noise' | 'concrete' | 'atlas' | 'view', THREE.Texture>;
 const FILES: Record<keyof Textures, [file: string, color: boolean]> = {
   grass: ['grass', true], dirt: ['dirt', true], dirtN: ['dirt_n', false], rock: ['rock', true], rockN: ['rock_n', false], sand: ['sand', true], asphalt: ['asphalt', true],
-  asphaltN: ['asphalt_n', false], waterN: ['water_n', false], noise: ['noise', false], concrete: ['concrete', true], atlas: ['trees_atlas', true],
+  asphaltN: ['asphalt_n', false], waterN: ['water_n', false], noise: ['noise', false], concrete: ['concrete', true], atlas: ['trees_atlas', true], view: ['vetrata', true],
 };
 const base = import.meta.env.BASE_URL;
 let textures: Promise<Textures> | undefined;
@@ -13,7 +13,7 @@ export function loadTextures(anisotropy: number): Promise<Textures> {
     const l = new THREE.TextureLoader();
     const e = await Promise.all((Object.keys(FILES) as (keyof Textures)[]).map(async (k) => {
       const t = await l.loadAsync(`${base}textures/${FILES[k][0]}.webp`);
-      if (k !== 'atlas') t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (k === 'view') t.wrapS = THREE.MirroredRepeatWrapping; else if (k !== 'atlas') t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.colorSpace = FILES[k][1] ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = anisotropy;
       return [k, t] as const;
     }));

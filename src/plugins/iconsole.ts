@@ -38,11 +38,11 @@ export const iconsolePlugin: MachinePlugin = {
       }
     })();
     return {
-      kind, capabilities: { ...NO_CONTROL, resistance: true },
+      kind, get levels() { return max; }, capabilities: { ...NO_CONTROL, resistance: true },
       async apply(t) {
         if (t.resistance === undefined || performance.now() - answered > 4000) return;
         const level = Math.max(1, Math.min(max, Math.round(1 + (max - 1) * t.resistance)));
-        if (level !== sent) { await send(iconsole.level(level)); sent = level; }
+        if (level !== sent) { await send(iconsole.level(level)); sent = level; emit({ resistance: level }); }
       },
       async start() { sent = -1; if (alive) await send(iconsole.run(true)); },
       async release() { sent = -1; if (alive) await send(iconsole.run(false)); },
