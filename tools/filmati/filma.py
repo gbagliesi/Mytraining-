@@ -11,4 +11,4 @@ for f in range(a.da, end, a.passo):
     if os.path.exists(out): continue
     t = time.time(); sc.camera.animation_data_clear(); [place(q) for q in (f - 1, f, f + 1)]
     for n in clocks: n.outputs[0].default_value = f / FPS
-    sc.frame_set(f); sc.render.filepath = out + '.tmp.jpg'; bpy.ops.render.render(write_still=True); os.replace(out + '.tmp.jpg', out); print(f, round(time.time() - t, 1), 's', flush=True)
+    sc.cycles.seed = f; sc.frame_set(f); sc.render.filepath = out + '.tmp.jpg'; bpy.ops.render.render(write_still=True); os.replace(out + '.tmp.jpg', out); print(f, round(time.time() - t, 1), 's', flush=True)
