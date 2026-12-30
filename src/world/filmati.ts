@@ -21,7 +21,7 @@ export const CUTOUT = { columns: 6, rows: 4, frames: 24 };
 /** Where the sun stands along each filmed road, as seen by who rides it. */
 const SUN: Partial<Record<SceneId, 'sinistra' | 'destra' | 'fronte'>> = { costa: 'fronte', alpi: 'sinistra', sardegna: 'sinistra', dolomiti: 'destra', lemano: 'destra' };
 export function cutout(scene: SceneId, kind: MachineKind, who: string, small: boolean): Cutout | undefined {
-  const all = people as Record<string, Omit<Cutout, 'url' | 'mirrored'>>, name = `${who}-${kind}`, ahead = `${name}-fronte`, key = SUN[scene] === 'fronte' && all[ahead] ? ahead : `${name}-lato`, m = all[key];
+  const all = people as Record<string, Omit<Cutout, 'url' | 'mirrored'>>, name = `${who}-${kind}`, key = `${name}-${SUN[scene] === 'fronte' ? 'fronte' : 'lato'}`, m = all[key];
   return m && { ...m, url: `./filmati/strada-${key}${small ? '-tv' : ''}.webp`, mirrored: SUN[scene] === 'destra' };
 }
 /** Where the athlete and the instructor fall on the picture, every half second of the film: x and y of each, as fractions (tools/filmati/tracce.py, filma.mjs tracce). */

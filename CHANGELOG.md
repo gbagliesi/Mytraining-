@@ -1,5 +1,9 @@
 # Novità
 
+## 0.4.1 (30 dicembre 2026)
+
+- Costa filmata: la luce e l'ombra di avatar e istruttore seguono il sole della strada con tutte le macchine.
+
 ## 0.4.0 (30 dicembre 2026)
 
 - Scena filmata: il tuo avatar e l'istruttore sono dentro la strada, visti da dietro, con la loro ombra. Seguono le curve e tengono il tuo ritmo.
