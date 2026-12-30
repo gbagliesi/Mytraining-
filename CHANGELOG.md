@@ -1,5 +1,11 @@
 # Novità
 
+## 0.3.0 (30 dicembre 2026)
+
+- Scena filmata: Giulia e Marco sono molto più realistici. Pelle, capelli, tessuti e luce sono calcolati in anticipo con Blender, davanti a una palestra vera, con immagini da 1280×800 (960×600 sulla TV).
+- 3D dal vivo: pelle, tessuti e capelli più naturali, casco nuovo con prese d'aria e cinghietti, nuovo taglio per Marco.
+- 3D dal vivo: gli alberi passano dal modello lontano a quello vicino con una dissolvenza, senza comparire di colpo.
+
 ## 0.2.7 (30 dicembre 2026)
 
 - Aprendo l'indirizzo di un filmato in un browser che ha già l'app, si vede il filmato e non più l'app.

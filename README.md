@@ -4,7 +4,7 @@ App di allenamento per cyclette, tapis roulant, ellittica e vogatore. Si pedala,
 
 ## Stato
 
-Versione 0.2.7. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
+Versione 0.3.0. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
 
 Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da telefono, tablet e TV, uso senza rete, compilazione dell'app per la Stick.
 
@@ -15,7 +15,7 @@ Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da t
 - [ ] Voce registrata e nuovi riquadri di ritmo e battito (0.2.0): giudizio a orecchio e a occhio sulla macchina.
 - [x] Pixel Watch 5: battito ricevuto dalla Fire TV Stick. Da provare il ricollegamento automatico su Chrome.
 - [x] Fire TV Stick, 30 dicembre 2026: installazione, Bluetooth con ellittica Ares e Pixel Watch.
-- [ ] Fire TV Stick: il 3D non è praticabile (meno di un'immagine al secondo, 30 dicembre 2026). Dalla 0.2.3 la scena è filmata con `tools/assets/filma.mjs` (strada: video; istruttore: foglio di immagini con `istruttore.py`, perché il video nel riquadro sulla Stick non si vedeva): da provare riquadro, fluidità e prontezza del telecomando.
+- [ ] Fire TV Stick: il 3D non è praticabile (meno di un'immagine al secondo, 30 dicembre 2026). Dalla 0.2.3 la scena è filmata con `tools/assets/filma.mjs` (strada: video; istruttore: fogli di immagini con `tools/filmati/istruttori.sh`, perché il video nel riquadro sulla Stick non si vedeva): da provare riquadro, fluidità e prontezza del telecomando.
 - [ ] Un percorso reale completo di Van Gestel, in particolare quelli in AV1 su iPad.
 - [ ] Fluidità del 3D su iPad e Android: qui non c'è una scheda grafica.
 

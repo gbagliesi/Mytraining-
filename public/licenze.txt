@@ -5,6 +5,9 @@ Personaggi e animazioni
   Animazioni dal database della Carnegie Mellon University: "The data used in this project was obtained from
   mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
 
+Scena filmata
+  Istruttori calcolati con Blender. Sfondo: fotografia HDR "Gym 01" di Poly Haven (CC0).
+
 Alberi, rocce, fiori e texture di prato e terra (grass, dirt, dirt_n)
   Dal progetto ez-tree di Daniel Greenheck (MIT): https://github.com/dgreenheck/ez-tree
 

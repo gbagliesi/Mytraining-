@@ -31,7 +31,9 @@ const r = await p.evaluate(async ({ kind, N, BLEND }) => {
     }));
   }
   // The turn closes on itself: the last poses drift towards those that came one turn earlier.
-  for (let k = 0; k < BLEND; k++) { const q = (k + 1) / (BLEND + 1); poses[k].forEach((a, i) => { const z = poses[N + k][i]; for (let j = 0; j < a.length; j++) a[j] = z[j] + (a[j] - z[j]) * q; }); }
+  // A flywheel turns more than the pedals: half way between two angles it would look smaller, so it keeps its own pace.
+  const spins = poses[0].map((a, i) => a.some((v, j) => Math.abs(v - poses[N][i][j]) > 0.03));
+  for (let k = 0; k < BLEND; k++) { const q = (k + 1) / (BLEND + 1); poses[k].forEach((a, i) => { const z = poses[N + k][i]; if (!meshes[i].isSkinnedMesh && spins[i]) return; for (let j = 0; j < a.length; j++) a[j] = z[j] + (a[j] - z[j]) * q; }); }
   for (let f = 0; f < N; f++) for (const a of poses[f]) push(a);
   let bin = ''; for (const u of parts) for (let i = 0; i < u.length; i += 32768) bin += String.fromCharCode(...u.subarray(i, i + 32768));
   return { info, bin: btoa(bin), camera: w.camera.position.toArray(), jump: Math.max(...poses[0].map((a, i) => { let q = 0; for (let j = 0; j < a.length; j++) q = Math.max(q, Math.abs(a[j] - poses[N][i][j])); return q; })) };

@@ -4,7 +4,7 @@
 //     Usa un solo processore: con PARTE=0/4, PARTE=1/4 e così via si lancia in più copie insieme; se il video manca, si rilancia senza PARTE.
 //   istruttore: node tools/assets/filma.mjs istruttore <giulia|marco> <bike|elliptical|treadmill|rower>
 // La strada finisce sfumando nel suo inizio; l'istruttore compie un numero intero di cicli. Le velocità sono in src/world/filmati.ts.
-// Per l'istruttore, dai fotogrammi si fa poi il foglio usato dall'app: istruttore.py.
+// Dalla 0.3.0 l'istruttore dell'app lo calcola Blender: tools/filmati/istruttori.sh.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
