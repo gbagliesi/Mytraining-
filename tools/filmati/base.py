@@ -41,6 +41,14 @@ class Road:
             side = (X - cx) * np.cos(h) - (Y - cy) * np.sin(h); T[a:a + 40000] = i + self.t[0]; S[a:a + 40000] = np.sign(side) * np.hypot(X - cx, Y - cy)
         return T, S
 
+class Relief:
+    """Quote reali scaricate da quote.py. `turn`: azimut bussola (gradi) verso cui guarda l'asse y della scena."""
+    def __init__(self, path, turn=0.0, origin=(0, 0)): d = np.load(path); self.h, self.x, self.y = d['h'], d['x'], d['y']; self.a = math.radians(turn); self.o = origin
+    def at(self, x, y):
+        c, s = math.cos(self.a), math.sin(self.a); e, n = np.asarray(x) * c + np.asarray(y) * s + self.o[0], -np.asarray(x) * s + np.asarray(y) * c + self.o[1]
+        j, i = np.clip((e - self.x[0]) / (self.x[1] - self.x[0]), 0, len(self.x) - 1.001), np.clip((n - self.y[0]) / (self.y[1] - self.y[0]), 0, len(self.y) - 1.001); a, b = i.astype(int), j.astype(int); u, v = i - a, j - b; H = self.h
+        return (H[a, b] * (1 - u) + H[a + 1, b] * u) * (1 - v) + (H[a, b + 1] * (1 - u) + H[a + 1, b + 1] * u) * v
+
 # ---------- oggetti ----------
 def link(o): bpy.context.scene.collection.objects.link(o); return o
 def grid(name, X, Y, Z, mat, uv=None, attrs=None, smoothed=True, flip=False):
@@ -136,6 +144,11 @@ def scatter(name, objects, x, y, z, scale, rot=None, tilt=None, pick=None, seed=
 def sky(hdr, turn=0.0, strength=1.0):
     w = bpy.data.worlds.new('cielo'); bpy.context.scene.world = w; w.use_nodes = True; t = w.node_tree; bg = next(n for n in t.nodes if n.type == 'BACKGROUND'); c, m, e = (t.nodes.new('ShaderNode' + k) for k in ('TexCoord', 'Mapping', 'TexEnvironment'))
     e.image = bpy.data.images.load(hdr); m.inputs['Rotation'].default_value[2] = turn; t.links.new(c.outputs['Generated'], m.inputs[0]); t.links.new(m.outputs[0], e.inputs[0]); t.links.new(e.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = strength
+def sun(azimuth, elevation, strength, color=(1.0, 0.93, 0.82), angle=0.53):
+    """Sole netto. Azimut in gradi, in senso antiorario dall'asse x (est), da dove arriva la luce."""
+    from mathutils import Vector
+    l = bpy.data.lights.new('sole', 'SUN'); l.energy = strength; l.color = color; l.angle = math.radians(angle); o = link(bpy.data.objects.new('sole', l)); a, e = math.radians(azimuth), math.radians(elevation)
+    o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))).to_track_quat('Z', 'Y')
 def haze(color, half, most=0.9, strength=1.0):
     """Foschia con la distanza dentro ogni materiale, così anche i bordi di foglie e creste restano puliti. `half`: metri a cui vale metà del massimo."""
     for m in bpy.data.materials:

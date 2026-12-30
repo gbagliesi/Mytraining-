@@ -3,7 +3,7 @@ import math
 import numpy as np, bpy
 from base import *
 
-LENGTH, KMH, EXPOSURE, ASIDE = 480, 14.0, 0.65, -2.2
+LENGTH, KMH, EXPOSURE, ASIDE = 480, 14.0, 0.35, -2.2
 def build(ris, quality=1.0):
     r = np.random.default_rng(11)
     road = Road(LENGTH, lambda t: 0.30 * np.sin(t / 88) + 0.22 * np.sin(t / 143 + 1.1) + 0.10 * np.sin(t / 47 + 2), lambda t: 17 + 3.2 * np.sin(t / 97) + 1.6 * np.sin(t / 41 + 1))
@@ -15,8 +15,6 @@ def build(ris, quality=1.0):
         w = 34 + 26 * fbm(t / 70, t * 0 + 3.3, 3, 5) + 12 * np.sin(t / 60)               # distanza della riva dalla strada
         d = -s; cliff = z0 * (1 - smooth(5.2, np.maximum(w, 14), d) ** 0.8) ; rough = smooth(5, 12, d) * (n2 * 1.1 + n * 2.2) * (1 - smooth(w * 0.9, w * 1.5, d) * 0.6)
         under = -np.maximum(d - w, 0) * 0.075 * (1 + 0.5 * n); left = cliff + rough + np.maximum(under, -30)
-        # promontori lontani che chiudono il golfo
-        far = smooth(260, 900, d) * (np.clip(ridged(x / 900 + 3.1, y / 900 + 1.7, 6, 31) - 0.60, -0.3, 1) * 300 + n * 5) - 40 * (1 - smooth(260, 900, d)); k = 12; left = np.where(d > 150, np.maximum(left, far) + np.maximum(k - np.abs(left - far), 0) ** 2 / (4 * k), left)
         return np.where(s > 0, right, left) - 0.05 * smooth(3.0, 4.0, np.abs(s))
     ground = Mat('terreno'); g = ground; P = g.pos(); slope = g.new('SeparateXYZ', {0: g.new('NewGeometry').outputs['True Normal']}).outputs[2]
     soil, grit, cliff = g.photo(f'{ris}/coast_sand_rocks_02', g.scaled(P, 0.36), True), g.photo(f'{ris}/aerial_grass_rock', g.scaled(P, 0.055), True), g.photo(f'{ris}/rock_face_03', g.scaled(P, 0.13), True)
@@ -29,18 +27,22 @@ def build(ris, quality=1.0):
     H = np.where(np.abs(S) < 3.05, np.broadcast_to(Z, X.shape) - 0.06, H); grid('vicino', X, Y, H, ground, flip=True)
     cx, cy, _, _ = road.at(np.array([LENGTH / 2])); a = np.linspace(-2600, 2600, 700); a = np.sign(a) * (np.abs(a) / 2600) ** 1.7 * 2600; XX, YY = np.meshgrid(a + cx[0], a + cy[0], indexing='ij'); T2, S2 = (q.reshape(XX.shape) for q in road.near(XX, YY)); HH = height(XX, YY, T2, S2)
     HH -= 3.5 * (1 - smooth(55, 68, S2)) * (S2 > 0) + 3.5 * (1 - smooth(75, 93, -S2)) * (S2 <= 0); grid('lontano', XX, YY, HH, ground, flip=True)
+    # ---- Tavolara e la costa vera all'orizzonte
+    real = Relief(f'{ris}/quote/tavolara.npz', 138); rock = Mat('calcare'); P = rock.pos(); up = rock.new('SeparateXYZ', {0: rock.new('NewGeometry').outputs['Normal']}).outputs[2]; ph = rock.photo(f'{ris}/rock_face_03', rock.scaled(P, 0.006), True); bare = rock.ramp(rock.math('ADD', up, rock.math('MULTIPLY', rock.math('SUBTRACT', rock.noise(0.012, 8, P), 0.5), 0.55)), 0.84, 0.62)
+    lime = rock.finish(rock.mix(bare, rock.mix(rock.noise(0.02, 8, P), (0.016, 0.026, 0.010), (0.045, 0.045, 0.02)), rock.mix(0.5, rock.mix(1.0, ph['diff'], (0.36, 0.31, 0.27), 'MULTIPLY'), (0.105, 0.088, 0.07))), 0.95, rock.noise(0.05, 10, P), 10, 0.7)
+    a = np.arange(-13500, 13500, 26.0); FX, FY = np.meshgrid(a, a, indexing='ij'); FZ = real.at(FX, FY); dist = np.hypot(FX - cx[0], FY - cy[0]); FZ = np.where((dist > 2700) & (FX < 0.35 * np.abs(FY)), FZ + fbm(FX / 90, FY / 90, 4, 77) * np.clip(FZ / 60, 0, 1) * 9 - 2.0, -60); grid('orizzonte', FX, FY, FZ, lime, flip=True)
     # ---- mare: turchese dove il fondo è vicino, schiuma a riva
     w = Mat('mare'); a = np.linspace(-1, 1, 900); a = np.sign(a) * np.abs(a) ** 2.6 * 14000; SX, SY = np.meshgrid(a + cx[0], a + cy[0], indexing='ij'); t3, s3 = (q.reshape(SX.shape) for q in road.near(SX, SY)); depth = -height(SX, SY, t3, s3); sea = Mat('mare'); P = sea.pos(); dp = sea.attr('fondo')
     clock = sea.new('Value'); clock.name = clock.label = 'tempo'; clock = clock.outputs[0]
-    dn = sea.math('ADD', dp, sea.math('MULTIPLY', sea.math('SUBTRACT', sea.noise(0.045, 4, P), 0.5), 3.0)); shade = sea.mix(sea.ramp(dn, 0.0, 2.2), (0.30, 0.62, 0.55), sea.mix(sea.ramp(dn, 1.5, 7.0), (0.015, 0.36, 0.42), sea.mix(sea.ramp(dn, 5.0, 24.0), (0.004, 0.13, 0.27), (0.002, 0.035, 0.125))))
+    dn = sea.math('ADD', dp, sea.math('MULTIPLY', sea.math('SUBTRACT', sea.noise(0.045, 4, P), 0.5), 3.0)); shade = sea.mix(sea.ramp(dn, 0.0, 2.2), (0.30, 0.62, 0.55), sea.mix(sea.ramp(dn, 1.5, 7.0), (0.015, 0.36, 0.42), sea.mix(sea.ramp(dn, 5.0, 24.0), (0.004, 0.13, 0.27), (0.002, 0.05, 0.17))))
     def wave(k, sp, det): return sea.new('TexNoise', {'Scale': k, 'Detail': det, 'Roughness': 0.6, 'Vector': P, 'W': sea.math('MULTIPLY', clock, sp)}, noise_dimensions='4D').outputs[0]
     hgt = sea.math('ADD', sea.math('MULTIPLY', wave(0.10, 0.25, 3), 1.2), sea.math('ADD', sea.math('MULTIPLY', wave(0.6, 0.5, 4), 0.34), sea.math('MULTIPLY', wave(3.0, 0.9, 3), 0.05)))
     edge = sea.math('ADD', dp, sea.math('MULTIPLY', sea.math('SUBTRACT', wave(0.35, 0.35, 5), 0.5), 1.8)); foam = sea.math('MULTIPLY', sea.ramp(edge, 0.55, 0.05), sea.ramp(wave(1.6, 0.6, 7), 0.44, 0.60)); shade = sea.mix(foam, shade, (0.85, 0.88, 0.88))
-    sea_m = sea.finish(shade, sea.mix(foam, (0.07, 0.07, 0.07), (0.7, 0.7, 0.7)), hgt, 1.0, 0.5, IOR=1.33); grid('mare', SX, SY, np.zeros_like(SX), sea_m, attrs={'fondo': np.clip(depth, -5, 60)}, flip=True)
+    sea_m = sea.finish(shade, sea.mix(foam, (0.16, 0.16, 0.16), (0.7, 0.7, 0.7)), hgt, 1.6, 1.0, IOR=1.33, Specular_IOR_Level=0.32); grid('mare', SX, SY, np.zeros_like(SX), sea_m, attrs={'fondo': np.clip(depth, -5, 60)}, flip=True)
     # ---- asfalto con le righe consumate
     m = Mat('asfalto'); uv = m.new('UVMap').outputs[0]; xy = m.new('SeparateXYZ', {0: uv}); u, v = xy.outputs[0], xy.outputs[1]; ph = m.photo(f'{ris}/clean_asphalt', m.scaled(uv, 0.45)); old = m.photo(f'{ris}/asphalt_02', m.scaled(uv, 0.21)); grain, spots = m.noise(28, 5, uv), m.noise(0.55, 5, uv)
     side = m.math('ABSOLUTE', m.math('SUBTRACT', u, HALF)); edge_l = m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', side, 2.78)), 0.066, 0.056); mid = m.math('MULTIPLY', m.ramp(side, 0.064, 0.054), m.math('LESS_THAN', m.math('MODULO', m.math('ADD', v, 100.0), 7.5), 3.0))
-    paint = m.math('MULTIPLY', m.math('MAXIMUM', edge_l, mid), m.ramp(m.math('ADD', grain, m.math('MULTIPLY', spots, 0.5)), 0.42, 0.66)); tone = m.mix(m.ramp(spots, 0.3, 0.75), (1.25, 1.20, 1.13), (1.45, 1.40, 1.33)); tar = m.mix(1.0, m.mix(m.ramp(spots, 0.45, 0.62), ph['diff'], m.mix(1.0, old['diff'], (0.85, 0.83, 0.8), 'MULTIPLY')), tone, 'MULTIPLY'); tar = m.mix(0.55, tar, m.mix(m.ramp(m.noise(95, 2, uv), 0.35, 0.68), (0.05, 0.05, 0.05), (0.42, 0.41, 0.39)), 'OVERLAY')
+    paint = m.math('MULTIPLY', m.math('MAXIMUM', edge_l, mid), m.ramp(m.math('ADD', grain, 0.25), 0.42, 0.66)); tone = m.mix(m.ramp(spots, 0.3, 0.75), (1.33, 1.28, 1.21), (1.39, 1.34, 1.27)); tar = m.mix(1.0, m.mix(0.35, ph['diff'], m.mix(1.0, old['diff'], (0.85, 0.83, 0.8), 'MULTIPLY')), tone, 'MULTIPLY'); tar = m.mix(0.55, tar, m.mix(m.ramp(m.noise(95, 2, uv), 0.35, 0.68), (0.05, 0.05, 0.05), (0.42, 0.41, 0.39)), 'OVERLAY')
     track = m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', m.math('ABSOLUTE', m.math('SUBTRACT', side, 1.45)), 0.0)), 0.55, 0.1); tar = m.mix(m.math('MULTIPLY', track, 0.12), tar, (0.10, 0.10, 0.10)); dust = m.math('MULTIPLY', m.ramp(m.math('ADD', side, m.math('MULTIPLY', m.noise(1.7, 6, uv), 0.6)), 3.05, 3.45), 0.9); tar = m.mix(dust, tar, (0.42, 0.32, 0.22))
     asphalt = m.finish(m.mix(paint, tar, (0.72, 0.71, 0.67)), m.mix(paint, ph['rough'], (0.6, 0.6, 0.6)), ph['disp'], 0.02, 1.0); ts = np.arange(-30, LENGTH + 260, 0.5); c = np.linspace(-HALF, HALF, 25); strip('strada', road, ts, [(q, 0.045 * (1 - (q / HALF) ** 2) + 0.0) for q in c], asphalt, flip=True)
     # ---- muretto a secco, poi guardrail
@@ -69,8 +71,8 @@ def build(ris, quality=1.0):
     put('erba secca destra', gr + gr2, 170000, 3.5, 26, 1, (0.9, 2.3), 1.5, patch(7, -0.25, 50), 0.01, 0.12, 2); put('erba secca sinistra', gr + gr2, 90000, 4.4, 22, -1, (0.9, 2.1), 1.4, patch(7, -0.2, 51), 0.01, 0.12, 3)
     put('cisto destra', roo + sh, 15000, 4.4, 45, 1, (1.0, 2.3), 1.4, patch(9, -0.05, 52), 0.03, 0.1, 4); put('cisto sinistra', roo + sh, 8000, 4.8, 34, -1, (0.9, 1.9), 1.2, patch(9, -0.05, 53), 0.03, 0.1, 5)
     put('lentisco destra', lent + big[1:], 4200, 6.5, 75, 1, (0.55, 1.15), 1.2, patch(16, -0.12, 54), 0.05, 0.05, 6); put('lentisco sinistra', lent, 1000, 6.5, 34, -1, (0.4, 0.8), 1.0, patch(16, 0.05, 55), 0.05, 0.05, 7)
-    put('macchia lontana', lent + big, 17000, 45, 420, 1, (0.8, 1.9), 1.2, patch(40, -0.2, 56), 0.05, 0.05, 8); put('alberi', trees, 130, 8.5, 60, 1, (0.9, 1.7), 1.0, patch(30, 0.0, 57), 0.04, 0.04, 9); put('alberi al mare', trees, 16, 8, 20, -1, (0.7, 1.1), 1.0, None, 0.04, 0.05, 10)
+    put('macchia lontana', lent + big, 17000, 45, 420, 1, (0.8, 1.9), 1.2, patch(40, -0.2, 56), 0.05, 0.05, 8); put('alberi', trees, 170, 6.5, 60, 1, (0.9, 1.7), 1.0, patch(30, 0.0, 57), 0.04, 0.04, 9); put('alberi al mare', trees, 46, 5.2, 11, -1, (1.0, 1.6), 1.0, None, 0.04, 0.05, 10)
     pinkish = (0.49, 0.85, 0.95); rocks = M('namaqualand_boulder_02', ['namaqualand_boulder_02_LOD2'], pinkish) + M('namaqualand_boulder_05', ['namaqualand_boulder_05_LOD1'], pinkish)
     put('graniti destra', rocks, 240, 7, 80, 1, (0.8, 4.2), 1.3, patch(22, 0.05, 58), 0.12, 0.25, 11); put('graniti a mare', rocks, 900, 9, 70, -1, (0.9, 4.6), 0.9, None, 0.15, 0.3, 12, above=-1.2); put('sassi', M('rock_07', ['rock_07_LOD1'], pinkish), 5200, 3.3, 14, 1, (0.2, 1.1), 1.6, None, 0.02, 0.5, 13); put('sassi a sinistra', M('rock_07', ['rock_07_LOD1'], pinkish), 2600, 4.3, 14, -1, (0.2, 1.1), 1.4, None, 0.02, 0.5, 14)
-    sky(f'{ris}/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky.hdr', math.radians(96), 1.0); haze((0.46, 0.63, 0.86), 3200, 0.85, 0.85)
+    sky(f'{ris}/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky.hdr', math.radians(96), 0.75); sun(230, 47, 5.5); haze((0.30, 0.48, 0.80), 9000, 0.75, 0.6)
     return road
