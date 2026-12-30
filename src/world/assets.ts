@@ -20,6 +20,16 @@ export function loadTextures(anisotropy: number): Promise<Textures> {
     return Object.fromEntries(e) as Textures;
   })().catch((e) => { textures = undefined; throw e; }));
 }
+/** Photographed sky of a scene (see tools/assets/cielo.py). */
+const skies = new Map<string, Promise<THREE.Texture>>();
+export function loadSky(id: string) {
+  let p = skies.get(id);
+  if (!p) {
+    p = new THREE.TextureLoader().loadAsync(`${base}cieli/${id}.webp`).then((t) => { t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; });
+    p.catch(() => skies.delete(id)); skies.set(id, p);
+  }
+  return p;
+}
 const models = new Map<string, Promise<{ scene: THREE.Group; animations: THREE.AnimationClip[] }>>();
 export function loadModel(name: string) {
   let p = models.get(name);

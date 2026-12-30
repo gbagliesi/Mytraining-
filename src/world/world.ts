@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Gesture } from '../coach/coach';
 import type { MachineKind, Profile } from '../core/types';
-import { loadTextures } from './assets';
+import { loadSky, loadTextures } from './assets';
 import { air, installFog, Sky } from './atmosphere';
 import { Human } from './human';
 import { indoorRig, outdoorRig, type Rig } from './machines';
@@ -64,7 +64,7 @@ export class World {
   private cleanup: (() => void)[] = []; private ticket = 0;
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Profile['quality'], tv = false) {
-    installFog(); installGrade();
+    installFog(tv && quality === 'auto'); installGrade();
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: tv && quality === 'auto', powerPreference: 'high-performance' })); r.info.autoReset = false; // several passes make one frame
     this.auto = quality === 'auto';
     const weak = (navigator.hardwareConcurrency ?? 4) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
@@ -87,16 +87,17 @@ export class World {
     const [me, coach] = await Promise.all([Human.load(o.avatar), Human.load(o.coach)]); progress(0.6);
     if (ticket !== this.ticket) return;
     const def = o.scene === 'studio' ? undefined : OUTDOOR[o.scene], detail = TIERS[this.tier].detail;
-    const veg = def && (await Vegetation.build(def, tex, detail)); progress(0.85);
+    const [veg, photo] = def ? await Promise.all([Vegetation.build(def, tex, detail), loadSky(def.id)]) : []; progress(0.85);
     if (ticket !== this.ticket) { veg?.dispose(); return; }
     this.clear();
     const S = this.scene, water = o.kind === 'rower';
     if (def) {
       air.uFogOn.value = 1; this.def = def; this.veg = veg;
-      const sky = (this.sky = new Sky(tex.noise)); S.add(sky); sky.setup(def);
+      const sky = (this.sky = new Sky()); S.add(sky); sky.setup(def, photo!);
       this.envTarget = sky.environment(this.renderer); S.environment = this.envTarget.texture; S.environmentIntensity = def.env;
-      if (this.lite) { sky.bake(this.renderer); S.environment = null; S.add(new THREE.HemisphereLight(0xc4d8ee, def.sky.ground, 2.1)); } // looking up the light of the sky costs more than all the rest
-      S.fog = new THREE.FogExp2(def.sky.horizon, def.fog);
+      if (this.lite) { S.environment = null; S.add(new THREE.HemisphereLight(0xc4d8ee, def.soil, 2.1)); } // looking up the light of the sky costs more than all the rest
+      S.fog = new THREE.FogExp2(0xb4d3ea, def.fog);
+      if (this.lite) { air.uFogOn.value = 0; (S.fog as THREE.FogExp2).color.setRGB(0.45, 0.52, 0.66); } // one colour for the haze, instead of the sky behind every pixel
       const road = new Route(def); this.route = water ? new Route(def, (a) => def.rowOffset(a), true) : road;
       S.add(buildTerrain(def, tex, this.tier === 'tv' ? 0.4 : mix(0.6, 1, detail), this.lite), buildRoad(def, tex, road.length, this.lite), buildRoadside(def, tex, this.lite), veg!.group); if (def.id === 'costa') S.add(farIslands());
       this.sun.color.set(def.sun.color); this.sun.intensity = def.sun.intensity; this.renderer.toneMappingExposure = def.exposure;

@@ -1,5 +1,9 @@
 # Novità
 
+## 0.2.2 (30 dicembre 2026)
+
+- Cieli fotografici veri sulla costa e in montagna. Luce, foschia lontana e riflessi sull'acqua prendono i colori dalla stessa fotografia.
+
 ## 0.2.1 (30 dicembre 2026)
 
 - Fire TV: i menu rispondono subito al telecomando. Prima la scena 3D girava anche dietro ai menu e i tasti aspettavano la fine dei disegni in coda; ora si accende solo per l'allenamento, e una nuova immagine parte solo quando la precedente è finita.

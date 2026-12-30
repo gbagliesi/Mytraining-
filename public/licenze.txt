@@ -11,6 +11,10 @@ Alberi, rocce, fiori e texture di prato e terra (grass, dirt, dirt_n)
 Asfalto, roccia, sabbia, acqua, cemento, rumore e ciuffo d'erba
   Generati dagli script in tools/assets. Nessuna fonte esterna.
 
+Cieli
+  Fotografie HDR di Poly Haven (CC0): "Kloofendal 48d Partly Cloudy (Pure Sky)" e "Drakensberg Solitary Mountain (Pure Sky)".
+  https://polyhaven.com
+
 Voce degli istruttori
   Registrazioni prodotte con Kokoro-82M di hexgrad (Apache License 2.0): https://github.com/hexgrad/kokoro
   L'app contiene solo l'audio, non il modello.

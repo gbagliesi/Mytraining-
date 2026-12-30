@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { air, breathe } from './atmosphere';
+import { air, breathe, SKY } from './atmosphere';
 import { clamp, mix, rng, smooth } from './noise';
 import { heightPolar } from './route';
 import type { OutdoorDef } from './scenes';
@@ -151,8 +151,7 @@ function waterMaterial(def: OutdoorDef, t: Textures, lite: boolean) {
         float d = distance(p.xz, cameraPosition.xz), k = uWaves * smoothstep(0.0, 6.0, vDepth) * (1.0 - smoothstep(60.0, 500.0, d));
         p.y += k * (0.16 * sin(p.x * 0.16 + uTime * 1.1) + 0.12 * sin(p.z * 0.23 - uTime * 1.35 + p.x * 0.05));
         vW = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform vec3 uZenith, uHorizon, uGlow, uSunDir; ${''}
-      vec3 skyGradient(vec3 d) { float y = max(d.y, 0.0); vec3 c = mix(uHorizon, uZenith, 1.0 - exp(-y * 3.6)); c = mix(c, uZenith * 0.72, smoothstep(0.35, 1.0, y) * 0.6); float s = max(dot(normalize(vec3(d.x, d.y * 0.6, d.z)), normalize(vec3(uSunDir.x, uSunDir.y * 0.6, uSunDir.z))), 0.0); c = mix(c, uGlow, pow(s, 6.0) * 0.42 * (1.0 - y * 0.7)); return c + uGlow * pow(s, 90.0) * 0.35; }
+    fragmentShader: `${SKY}
       varying vec3 vW; varying float vDepth; uniform sampler2D tN, tNoise; uniform float uTime, uClear, uWaves, uFog; uniform vec3 uDeep, uShallow, uSunCol;
       void main(){
         if (vDepth < -0.25) discard;

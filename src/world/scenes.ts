@@ -4,7 +4,7 @@ export type SceneId = 'costa' | 'alpi' | 'studio';
 export type Species = 'pineA' | 'pineB' | 'aspen' | 'oak' | 'cypress' | 'umbrella' | 'olive' | 'bush';
 
 export const SCENES: { id: SceneId; name: string; place: string; blurb: string }[] = [
-  { id: 'costa', name: 'Costa', place: 'Isola mediterranea, tardo pomeriggio', blurb: 'Una strada litoranea tra pini, ulivi e mare aperto.' },
+  { id: 'costa', name: 'Costa', place: 'Isola mediterranea, cielo di mare', blurb: 'Una strada litoranea tra pini, ulivi e mare aperto.' },
   { id: 'alpi', name: 'Lago alpino', place: 'Conca dolomitica, mattina d\'autunno', blurb: 'L\'anello del lago, tra larici dorati e pareti di roccia.' },
   { id: 'studio', name: 'Studio', place: 'Sala indoor, luci basse', blurb: 'Tu, l\'istruttore e la macchina. Nessuna distrazione.' },
 ];
@@ -22,7 +22,8 @@ export interface OutdoorDef {
   inner: number; outer: number;
   waterSide: 1 | -1;
   sun: { azimuth: number; elevation: number; color: number; intensity: number };
-  sky: { zenith: number; horizon: number; glow: number; ground: number; clouds: number; cloudLight: number; cloudDark: number };
+  /** Colour of the light coming back from the land. */
+  soil: number;
   fog: number;
   env: number;
   exposure: number;
@@ -55,8 +56,8 @@ const costa: OutdoorDef = {
   },
   rowOffset: (a) => 158 + 16 * Math.sin(3 * a),
   roadHalf: 3.3, inner: 740, outer: 1900, waterSide: 1,
-  sun: { azimuth: 2.2, elevation: 0.5, color: 0xffdfb4, intensity: 6.2 },
-  sky: { zenith: 0x1f63bd, horizon: 0xb4d3ea, glow: 0xffd09a, ground: 0xa39a80, clouds: 0.2, cloudLight: 0xfff3e2, cloudDark: 0x9fb0c4 },
+  sun: { azimuth: 2.2, elevation: 0.838, color: 0xffdfb4, intensity: 6.2 },
+  soil: 0xa39a80,
   fog: 0.00024, env: 0.8, exposure: 1.32,
   trees: {
     count: 7600, spread: 520,
@@ -91,8 +92,8 @@ const alpi: OutdoorDef = {
   },
   rowOffset: (a) => -(210 + 22 * Math.sin(2 * a + 1)),
   roadHalf: 2.8, inner: 600, outer: 3700, waterSide: -1,
-  sun: { azimuth: 0.95, elevation: 0.5, color: 0xfff0dc, intensity: 6.2 },
-  sky: { zenith: 0x1d5bb4, horizon: 0xbdd6ec, glow: 0xffeccd, ground: 0x6f7a62, clouds: 0.3, cloudLight: 0xffffff, cloudDark: 0xa6b6c9 },
+  sun: { azimuth: 0.95, elevation: 0.586, color: 0xfff0dc, intensity: 6.2 },
+  soil: 0x6f7a62,
   fog: 0.00015, env: 0.8, exposure: 1.25,
   trees: {
     count: 11000, spread: 1250,
