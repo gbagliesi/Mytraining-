@@ -1,5 +1,9 @@
 # Novità
 
+## 0.2.7 (30 dicembre 2026)
+
+- Aprendo l'indirizzo di un filmato in un browser che ha già l'app, si vede il filmato e non più l'app.
+
 ## 0.2.6 (30 dicembre 2026)
 
 - Scena filmata: anche la montagna è un video, e i filmati durano un minuto (circa 230 metri) prima di ripetersi.

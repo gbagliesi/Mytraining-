@@ -18,7 +18,7 @@ export default defineConfig({
         display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'any', theme_color: '#14181b', background_color: '#14181b', categories: ['health', 'fitness', 'sports'], start_url: './', scope: './',
         icons: [{ src: 'icone/192.png', sizes: '192x192', type: 'image/png' }, { src: 'icone/512.png', sizes: '512x512', type: 'image/png' }, { src: 'icone/512-maschera.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,webp,glb,json,woff2,svg,png,mp3}'], globIgnores: ['filmati/**'], maximumFileSizeToCacheInBytes: 6e6, cleanupOutdatedCaches: true },
+      workbox: { globPatterns: ['**/*.{js,css,html,webp,glb,json,woff2,svg,png,mp3}'], globIgnores: ['filmati/**'], navigateFallbackDenylist: [/\.\w+$/], maximumFileSizeToCacheInBytes: 6e6, cleanupOutdatedCaches: true },
     }),
   ],
   build: { target: ['chrome92', 'safari16.4'], chunkSizeWarningLimit: 1200 },
