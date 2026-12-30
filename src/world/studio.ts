@@ -42,7 +42,10 @@ export class Studio {
           vec2 u = vec2(0.5 + p.x / 31.0, clamp(0.42 + (p.y - 1.8) / 11.3, 0.002, 0.998));
           vec3 c = texture2D(uView, u).rgb; c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.84) * (1.4 + 0.25 * uEffort);
           float edge = min(min(vUv.x, 1.0 - vUv.x) * 9.6, min(vUv.y, 1.0 - vUv.y) * 3.5); c *= 0.72 + 0.28 * smoothstep(0.0, 0.22, edge);
-          gl_FragColor = vec4(c, 1.0); }`,
+          gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
     });
     for (const x of [-3.2, 0, 3.2]) add(new THREE.BoxGeometry(0.06, 3.5, 0.09), dark, x, 2.25, -4.38);
     add(new THREE.BoxGeometry(9.8, 0.05, 0.3), dark, 0, 0.48, -4.33);

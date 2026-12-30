@@ -1,3 +1,4 @@
+import { isTv } from './tv';
 import { Coach, gap } from '../coach/coach';
 import { beep, hush, speak } from '../coach/voice';
 import { stepCadence, threshold, zoneOf } from '../core/body';
@@ -108,7 +109,7 @@ export class Engine {
     w.effort = Math.min(1.3, live.power ? live.power / th.power : at.block.effort);
     if (source === 'manuale') this.road += (w.speedKmh / 3.6) * dt;
     this.hudClock += dt;
-    if (this.hudClock > 0.2 || status !== h.status || at.index !== h.index) {
+    if (this.hudClock > (isTv ? 0.45 : 0.2) || status !== h.status || at.index !== h.index) {
       this.hudClock = 0; const r = this.recorder;
       this.set({ status, t: this.t, index: at.index, block: at.block, remaining: at.remaining, next: at.next, targets, live: source === 'manuale' ? { heartRate: s.heartRate } : { ...live, heartRate: s.heartRate }, zone: zoneOf(s.heartRate, this.profile), distanceM: r.distanceM, count: r.count, countEstimated: r.countEstimated, kcal: r.kcal, climbM: r.climbM, grade: kind === 'rower' ? 0 : grade, trained: r.seconds, miss: workout.free || source === 'manuale' ? undefined : gap(s, targets), line: this.lineLeft > 0 ? h.line : undefined });
     }

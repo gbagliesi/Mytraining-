@@ -1,7 +1,7 @@
 /** Television mode: larger type, lighter graphics, everything reachable with the arrows of a remote. */
-const q = new URLSearchParams(location.search).get('tv');
+const q = new URLSearchParams(globalThis.location?.search).get('tv');
 /** Fire TV models identify themselves as AFT…; `?tv=1` and `?tv=0` override the guess. */
-export const isTv = q ? q !== '0' : /\bAFT\w+|MytrainingTV|SMART-TV|GoogleTV|BRAVIA|Android TV/i.test(navigator.userAgent);
+export const isTv = q ? q !== '0' : /\bAFT\w+|MytrainingTV|SMART-TV|GoogleTV|BRAVIA|Android TV/i.test(globalThis.navigator?.userAgent ?? '');
 
 const FOCUS = 'button:not(:disabled), a[href], input:not(:disabled), select, [tabindex="0"]';
 /** Moves the focus to the nearest control in the pressed direction, the way a television interface does. */
@@ -26,7 +26,7 @@ export function installRemote() {
     }
     // A long text without controls is read by scrolling, not skipped.
     const box = now.closest('dialog, .page, .sheet-in');
-    if (dir[1] && box) { const v = box.getBoundingClientRect(), b = best?.getBoundingClientRect(), beyond = !b || (dir[1] > 0 ? b.top > v.bottom : b.bottom < v.top), room = dir[1] > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop; if (room > 8 && beyond && (!best || box.contains(best)) && (!b || Math.abs(dir[1] > 0 ? b.top - v.bottom : v.top - b.bottom) > v.height * 0.4)) { box.scrollBy({ top: dir[1] * v.height * 0.6, behavior: 'smooth' }); return; } }
-    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); } // the ring shows where you are
+    if (dir[1] && box) { const v = box.getBoundingClientRect(), b = best?.getBoundingClientRect(), beyond = !b || (dir[1] > 0 ? b.top > v.bottom : b.bottom < v.top), room = dir[1] > 0 ? box.scrollHeight - box.clientHeight - box.scrollTop : box.scrollTop; if (room > 8 && beyond && (!best || box.contains(best)) && (!b || Math.abs(dir[1] > 0 ? b.top - v.bottom : v.top - b.bottom) > v.height * 0.4)) { box.scrollBy({ top: dir[1] * v.height * 0.6, behavior: 'auto' }); return; } }
+    if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'auto' }); } // the ring shows where you are
   });
 }

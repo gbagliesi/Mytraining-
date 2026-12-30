@@ -12,7 +12,9 @@ interface Props { scene: SceneId; kind: MachineKind; view: View; profile: Profil
 
 /** Owns the canvas and the only animation loop of the app. The loop also runs the workout, so it survives a missing 3D scene. */
 export function Stage({ scene, kind, view, profile, place, titled, active, onFail }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null), live = useRef(active), [ready, setReady] = useState(false), [part, setPart] = useState(0), [lost, setLost] = useState(0), [world, setWorld] = useState<WorldType>();
+  const canvas = useRef<HTMLCanvasElement>(null), live = useRef(active), [ready, setReady] = useState(false), [part, setPart] = useState(0), [lost, setLost] = useState(0), [world, setWorld] = useState<WorldType>(), made = useRef<{ world: WorldType; key: string } | undefined>(undefined);
+  // A television builds and draws the 3D scene only for the workout: its menus must answer the remote at once.
+  const still = profile.quality === 'ferma', open = !still && (!isTv || active), [wanted, setWanted] = useState(open); if (open && !wanted) setWanted(true);
   live.current = active;
   useEffect(() => {
     let raf = 0, last = performance.now();
@@ -24,17 +26,20 @@ export function Stage({ scene, kind, view, profile, place, titled, active, onFai
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, []);
   useEffect(() => {
+    if (still || !wanted) return;
     let w: WorldType | undefined, dead = false; const c = canvas.current!;
     const onLost = (e: Event) => { e.preventDefault(); stage.world = undefined; setReady(false); }, onBack = () => setLost((n) => n + 1);
     c.addEventListener('webglcontextlost', onLost); c.addEventListener('webglcontextrestored', onBack);
     void import('../world/world').then(({ World }) => { if (dead) return; try { w = new World(c, profile.quality, isTv); setWorld(w); } catch { onFail('Questo dispositivo non riesce a mostrare la scena 3D. Allenamento e statistiche funzionano lo stesso.'); } }).catch(() => onFail('La scena 3D non si è caricata. Controlla la connessione e riapri l\'app.'));
     return () => { dead = true; c.removeEventListener('webglcontextlost', onLost); c.removeEventListener('webglcontextrestored', onBack); w?.dispose(); stage.world = undefined; setWorld(undefined); };
-  }, [profile.quality, lost]);
+  }, [profile.quality, lost, wanted, still]);
   useEffect(() => {
-    if (!world) return; let dead = false; setReady(false); setPart(0); stage.world = undefined;
-    world.load({ scene, kind, avatar: profile.avatar, coach: profile.coach }, (k) => !dead && setPart(k)).then(() => { if (!dead) { stage.world = world; setReady(true); } }).catch(() => !dead && onFail('Non riesco a caricare lo scenario. Controlla la connessione.'));
+    if (!world || !open) return; let dead = false; const key = [scene, kind, profile.avatar, profile.coach].join();
+    if (made.current?.world === world && made.current.key === key) { stage.world = world; setReady(true); return; }
+    made.current = undefined; setReady(false); setPart(0); stage.world = undefined;
+    world.load({ scene, kind, avatar: profile.avatar, coach: profile.coach }, (k) => !dead && setPart(k)).then(() => { if (!dead) { made.current = { world, key }; stage.world = world; setReady(true); } }).catch(() => !dead && onFail('Non riesco a caricare lo scenario. Controlla la connessione.'));
     return () => { dead = true; };
-  }, [world, scene, kind, profile.avatar, profile.coach]);
+  }, [world, open, scene, kind, profile.avatar, profile.coach]);
   useEffect(() => { world?.setView(view); if (world) world.lift = titled ? 0.13 : 0; }, [world, view, titled]);
-  return <div className={`stage stage-${place}`} data-ready={ready || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}><canvas key={`${profile.quality}-${lost}`} ref={canvas} />{!ready && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
+  return <div className={`stage stage-${place}`} data-ready={(still || (ready && open)) || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}><canvas key={`${profile.quality}-${lost}`} ref={canvas} />{!ready && open && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
 }

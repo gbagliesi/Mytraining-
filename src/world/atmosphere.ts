@@ -80,6 +80,8 @@ export class Sky extends THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> 
           if (uEnv < 0.5) c += uGlow * (smoothstep(0.99985, 0.99994, s) * 26.0 + pow(max(s, 0.0), 1400.0) * 2.2);
           if (uEnv > 0.5) c = mix(c, uGround * (0.35 + 0.65 * max(uSunDir.y, 0.0)), smoothstep(0.02, -0.12, d.y));
           gl_FragColor = vec4(c, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
         }`,
     }));
     this.frustumCulled = false; this.renderOrder = -100;
@@ -89,6 +91,17 @@ export class Sky extends THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> 
     air.uZenith.value.set(d.sky.zenith); air.uHorizon.value.set(d.sky.horizon); air.uGlow.value.set(d.sky.glow);
     air.uSunDir.value.set(Math.cos(s.azimuth) * c, Math.sin(s.elevation), Math.sin(s.azimuth) * c).normalize();
     u.uCover.value = d.sky.clouds; u.uLight.value.set(d.sky.cloudLight); u.uDark.value.set(d.sky.cloudDark); u.uGround.value.set(d.sky.ground);
+  }
+  /** For weak graphics chips: the clouds are painted once on the inside of a cube, which then costs one texture read per pixel. */
+  bake(renderer: THREE.WebGLRenderer) {
+    const cube = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType }), s = new THREE.Scene(), parent = this.parent, old = this.material;
+    s.add(this); new THREE.CubeCamera(0.1, 10, cube).update(renderer, s); s.remove(this); parent?.add(this); old.dispose();
+    this.material = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { ...old.uniforms, tSky: { value: cube.texture } }, vertexShader: old.vertexShader,
+      fragmentShader: 'varying vec3 vDir; uniform samplerCube tSky; void main(){ gl_FragColor = vec4(textureCube(tSky, vec3(-vDir.x, vDir.yz)).rgb, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    });
+    this.material.addEventListener('dispose', () => cube.dispose());
+    this.renderOrder = 100; // after the land, so that hidden sky is never drawn
   }
   /** Image-based light rendered from this very sky, without the sun disc (the directional light adds it). */
   environment(renderer: THREE.WebGLRenderer) {

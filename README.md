@@ -4,7 +4,7 @@ App di allenamento per cyclette, tapis roulant, ellittica e vogatore. Si pedala,
 
 ## Stato
 
-Versione 0.2.0. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
+Versione 0.2.1. Le novità sono in [CHANGELOG.md](CHANGELOG.md).
 
 Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da telefono, tablet e TV, uso senza rete, compilazione dell'app per la Stick.
 
@@ -13,8 +13,9 @@ Provato qui: calcoli, protocolli Bluetooth simulati, interfaccia su schermi da t
 - [ ] Cyclette Toputure: collegamento e lettura di velocità, cadenza e watt.
 - [x] Ellittica skandika Ares, 30 dicembre 2026: l'allenamento parte e più/meno cambiano la resistenza. Si presenta come HT più dieci cifre e usa il protocollo Delightech (`src/core/delightech.ts`), variante vecchia: pagine 0x20 e 0x30, senza watt, livello non riferito (l'app mostra quello chiesto, non quello cambiato dalla console).
 - [ ] Voce registrata e nuovi riquadri di ritmo e battito (0.2.0): giudizio a orecchio e a occhio sulla macchina.
-- [ ] Pixel Watch 5: trasmissione del battito.
-- [ ] Fire TV Stick: installazione, telecomando, fluidità, Bluetooth.
+- [x] Pixel Watch 5: battito ricevuto dalla Fire TV Stick. Da provare il ricollegamento automatico su Chrome.
+- [x] Fire TV Stick, 30 dicembre 2026: installazione, Bluetooth con ellittica Ares e Pixel Watch.
+- [ ] Fire TV Stick: prontezza del telecomando con la 0.2.1 (si misura in simulazione con `node tools/dev/reattivita.mjs`).
 - [ ] Un percorso reale completo di Van Gestel, in particolare quelli in AV1 su iPad.
 - [ ] Fluidità del 3D su iPad e Android: qui non c'è una scheda grafica.
 

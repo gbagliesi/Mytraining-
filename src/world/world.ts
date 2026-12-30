@@ -25,8 +25,8 @@ const TIERS: Record<Tier, { ratio: number; samples: number; shadow: number; deta
   alta: { ratio: 2, samples: 4, shadow: 2048, detail: 1, bloom: true },
   media: { ratio: 1.4, samples: 4, shadow: 1536, detail: 0.7, bloom: true },
   bassa: { ratio: 1, samples: 2, shadow: 1024, detail: 0.45, bloom: false },
-  // About 540 lines, one shadow map of modest size, no multisampling: what a streaming stick can fill.
-  tv: { ratio: 1, samples: 0, shadow: 512, detail: 0.25, bloom: false },
+  // About 540 lines, one shadow map of modest size, drawn straight to the screen (there multisampling is almost free on such chips): what a streaming stick can fill.
+  tv: { ratio: 1, samples: 4, shadow: 512, detail: 0.25, bloom: false },
 };
 const SPAN = 30;
 /** Beyond this many pixels nobody sees the difference, and a large iPad would run out of memory. */
@@ -53,25 +53,26 @@ export class World {
   private camera = new THREE.PerspectiveCamera(46, 1, 0.08, 22000);
   private composer: EffectComposer; private bloom: UnrealBloomPass;
   private sun = new THREE.DirectionalLight(0xffffff, 4);
-  private tier: Tier; private ratio: number; private auto: boolean;
+  private tier: Tier; private ratio: number; private auto: boolean; private lite: boolean;
   private def?: OutdoorDef; private route?: Route; private veg?: Vegetation; private studio?: Studio; private sky?: Sky; private envTarget?: THREE.WebGLRenderTarget;
   private me?: Actor; private coach?: Actor;
   private orbit = { yaw: 0, pitch: 0, idle: 0, held: false };
   private pos = new THREE.Vector3(); private target = new THREE.Vector3(); private snap = true;
   private time = 0; private slow = 0; private fast = 0; private speed = 0; private cadence = 0; private effort = 0.5; private reach = 0; private reachGoal = 0; private speaking = 0; private glance = 0;
   private grace = 5; private mean = 1 / 60; private tried?: { ratio: number; mean: number }; private capped = false; private failed = { ratio: Infinity, at: -1e9 }; private clock = 0;
+  private owed = 0; private sentAt = 0; private next = 0; private cost = 33; private drawn = 0; private fence?: WebGLSync;
   private cleanup: (() => void)[] = []; private ticket = 0;
 
   constructor(readonly canvas: HTMLCanvasElement, quality: Profile['quality'], tv = false) {
     installFog(); installGrade();
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })); r.info.autoReset = false; // several passes make one frame
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: tv && quality === 'auto', powerPreference: 'high-performance' })); r.info.autoReset = false; // several passes make one frame
     this.auto = quality === 'auto';
     const weak = (navigator.hardwareConcurrency ?? 4) <= 4 || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) <= 3;
-    this.tier = quality === 'auto' ? (tv ? 'tv' : weak ? 'media' : 'alta') : quality;
+    this.tier = quality === 'auto' ? (tv ? 'tv' : weak ? 'media' : 'alta') : quality === 'ferma' ? 'bassa' : quality; this.lite = this.tier === 'tv';
     this.ratio = this.ceiling();
     r.toneMapping = THREE.CustomToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const q = TIERS[this.tier];
-    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: q.samples }));
+    this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: this.lite ? 0 : q.samples }));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.14, 0.5, 1.4); this.bloom.enabled = q.bloom;
     this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     const s = this.sun; s.castShadow = true; s.shadow.mapSize.setScalar(q.shadow); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.035;
@@ -94,9 +95,10 @@ export class World {
       air.uFogOn.value = 1; this.def = def; this.veg = veg;
       const sky = (this.sky = new Sky(tex.noise)); S.add(sky); sky.setup(def);
       this.envTarget = sky.environment(this.renderer); S.environment = this.envTarget.texture; S.environmentIntensity = def.env;
+      if (this.lite) { sky.bake(this.renderer); S.environment = null; S.add(new THREE.HemisphereLight(0xc4d8ee, def.sky.ground, 2.1)); } // looking up the light of the sky costs more than all the rest
       S.fog = new THREE.FogExp2(def.sky.horizon, def.fog);
       const road = new Route(def); this.route = water ? new Route(def, (a) => def.rowOffset(a), true) : road;
-      S.add(buildTerrain(def, tex, this.tier === 'tv' ? 0.4 : mix(0.6, 1, detail)), buildRoad(def, tex, road.length), buildRoadside(def, tex), veg!.group); if (def.id === 'costa') S.add(farIslands());
+      S.add(buildTerrain(def, tex, this.tier === 'tv' ? 0.4 : mix(0.6, 1, detail), this.lite), buildRoad(def, tex, road.length, this.lite), buildRoadside(def, tex, this.lite), veg!.group); if (def.id === 'costa') S.add(farIslands());
       this.sun.color.set(def.sun.color); this.sun.intensity = def.sun.intensity; this.renderer.toneMappingExposure = def.exposure;
     } else {
       air.uFogOn.value = 0; const st = (this.studio = new Studio(this.renderer, tex)); S.add(st.group); S.environment = st.environment; S.environmentIntensity = 0.26; S.fog = new THREE.FogExp2(0x15181b, 0.012); S.background = new THREE.Color(0x0c0e10);
@@ -117,6 +119,7 @@ export class World {
     if (this.tier === 'tv') for (const a of [this.me, this.coach]) a.human.model.traverse((x) => { const q = x as THREE.Mesh; if (q.isMesh && (q.geometry.boundingSphere ?? (q.geometry.computeBoundingSphere(), q.geometry.boundingSphere!)).radius < 0.2) q.castShadow = false; }); // eyes, hair and the like
     // Without multisampling, coverage would draw the pale fringe of every leaf as a solid pixel.
     if (!TIERS[this.tier].samples) S.traverse((x) => { const m = (x as THREE.Mesh).material; for (const y of Array.isArray(m) ? m : m ? [m] : []) if (y.alphaToCoverage) { y.alphaToCoverage = false; y.alphaTest = 0.5; y.needsUpdate = true; } });
+    if (this.lite) S.traverse((x) => { const m = (x as THREE.Mesh).material; for (const y of Array.isArray(m) ? m : m ? [m] : []) { const f = y as THREE.MeshPhysicalMaterial; if (f.isMeshPhysicalMaterial) { f.clearcoat = f.sheen = 0; f.needsUpdate = true; } } });
     this.snap = true; this.time = 0; this.place(0);
     if (veg) for (let i = 0; i < 3; i++) veg.update(this.camera.position, 20);
     await this.renderer.compileAsync(S, this.camera); this.grace = 5; progress(1);
@@ -131,14 +134,36 @@ export class World {
   /** Advances and draws one frame. */
   frame(dt: number, s: WorldState) {
     if (!this.me) return;
-    this.adapt(dt); dt = Math.min(dt, 0.1); this.time += dt; air.uTime.value = this.time;
+    if (this.lite) { this.owed += dt; if (!this.due()) return; dt = this.owed; this.owed = 0; } else this.adapt(dt);
+    dt = Math.min(dt, this.lite ? 0.25 : 0.1); this.time += dt; air.uTime.value = this.time;
     const ease = 1 - Math.exp(-dt * 2.6);
     this.speed += (s.speedKmh - this.speed) * ease; this.cadence += (s.cadence - this.cadence) * (1 - Math.exp(-dt * 7)); /* legs show a delay at once */ this.effort += (s.effort - this.effort) * ease;
     if (this.speed < 0.05) this.speed = 0; if (this.cadence < 1) this.cadence = 0;
     this.distance += (this.speed / 3.6) * dt; this.speaking = Math.max(0, this.speaking - dt);
     this.reach += (this.reachGoal - this.reach) * (1 - Math.exp(-dt * 5)); if (this.reachGoal && this.speaking <= 0) this.reachGoal = 0;
     this.place(dt); this.studio?.update(this.effort); this.veg?.update(this.camera.position);
-    this.renderer.info.reset(); this.composer.render(dt);
+    this.renderer.info.reset(); if (!this.lite) { this.composer.render(dt); return; }
+    const gl = this.renderer.getContext() as WebGL2RenderingContext; this.sentAt = performance.now();
+    this.renderer.render(this.scene, this.camera); this.fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? undefined; gl.flush();
+  }
+
+  /**
+   * On a television the remote comes first. A new picture starts only when the chip has finished the previous one, after a
+   * pause that grows with its cost, so a key press never waits behind a queue of frames. The cost also sets the resolution.
+   */
+  private due() {
+    const now = performance.now();
+    if (this.fence) {
+      const gl = this.renderer.getContext() as WebGL2RenderingContext;
+      if (now - this.sentAt < 2000 && gl.getSyncParameter(this.fence, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
+      gl.deleteSync(this.fence); this.fence = undefined; const cost = now - this.sentAt; this.next = Math.max(this.sentAt + 32, now + Math.min(60, cost * 0.4));
+      if (this.grace-- <= 0) {
+        this.cost += (Math.min(cost, 250) - this.cost) * 0.1; const max = this.ceiling();
+        if (++this.drawn > 24 && this.cost > 45 && this.ratio > max * 0.55) { this.failed = { ratio: this.ratio, at: now }; this.ratio = Math.max(max * 0.5, this.ratio * 0.85); this.drawn = 0; this.resize(); }
+        else if (this.drawn > 300 && this.cost < 24 && this.ratio * 1.1 <= (now - this.failed.at < 3e5 ? Math.min(max, this.failed.ratio * 0.95) : max)) { this.ratio *= 1.1; this.drawn = 0; this.resize(); }
+      }
+    }
+    return now >= this.next;
   }
 
   private place(dt: number) {
@@ -217,7 +242,7 @@ export class World {
 
   private ceiling() {
     const t = TIERS[this.tier], w = Math.max(320, this.canvas.clientWidth), h = Math.max(200, this.canvas.clientHeight);
-    return this.tier === 'tv' ? Math.min(devicePixelRatio, 960 / Math.max(480, w)) : Math.min(devicePixelRatio, t.ratio, Math.sqrt(MAX_PIXELS / (w * h)));
+    return this.tier === 'tv' ? Math.min(devicePixelRatio, 1120 / Math.max(480, w)) : Math.min(devicePixelRatio, t.ratio, Math.sqrt(MAX_PIXELS / (w * h)));
   }
   /**
    * Holds the frame rate by trading resolution first, then bloom. A resolution that proved too much is not tried again for
@@ -242,7 +267,7 @@ export class World {
     }
   }
   resize() {
-    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2; this.ratio = Math.min(this.ratio, this.ceiling()); this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h);
+    const w = this.canvas.clientWidth || 2, h = this.canvas.clientHeight || 2; this.ratio = Math.min(this.ratio, this.ceiling()); this.renderer.setPixelRatio(this.ratio); this.renderer.setSize(w, h, false); if (!this.lite) { this.composer.setPixelRatio(this.ratio); this.composer.setSize(w, h); }
     this.bloom.resolution.set(w / 2, h / 2); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
   }
   private controls() {

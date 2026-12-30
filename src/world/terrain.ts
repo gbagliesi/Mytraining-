@@ -18,7 +18,8 @@ function rows(limit: number, half: number) {
  * Terrain and water as one polar grid that follows the road: fine where the camera travels, coarse on the horizon,
  * with no level-of-detail popping. The whole thing is static, split into sectors for culling.
  */
-export function buildTerrain(def: OutdoorDef, tex: Textures, detail: number) {
+/** `lite` replaces blended layers, relief and wall joints with single texture reads: for the graphics chip of a streaming stick. */
+export function buildTerrain(def: OutdoorDef, tex: Textures, detail: number, lite = false) {
   const along = Math.round(1536 * detail), offs = [...rows(def.inner, def.roadHalf).reverse().map((v) => -v), 0, ...rows(def.outer, def.roadHalf)];
   const W = offs.length, n = (along + 1) * W;
   const pos = new Float32Array(n * 3), info = new Float32Array(n * 2);
@@ -42,7 +43,7 @@ export function buildTerrain(def: OutdoorDef, tex: Textures, detail: number) {
     nor.setXYZ(a, v.x, v.y, v.z); nor.setXYZ(b, v.x, v.y, v.z);
   }
 
-  const group = new THREE.Group(), land = groundMaterial(def, tex), sea = waterMaterial(def, tex);
+  const group = new THREE.Group(), land = groundMaterial(def, tex, lite), sea = waterMaterial(def, tex, lite);
   const per = along / SECTORS, stride = (W - 1) * 6, water = new THREE.Group();
   for (let s = 0; s < SECTORS; s++) {
     const from = Math.round(s * per), to = Math.round((s + 1) * per);
@@ -68,8 +69,8 @@ function bounds(g: THREE.BufferGeometry, pos: Float32Array, idx: ArrayLike<numbe
   g.boundingSphere = b.expandByScalar(12).getBoundingSphere(new THREE.Sphere());
 }
 
-function groundMaterial(def: OutdoorDef, t: Textures) {
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }), T = def.terrain;
+function groundMaterial(def: OutdoorDef, t: Textures, lite: boolean) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.96, metalness: 0 }), T = def.terrain; if (lite) m.defines = { ...m.defines, LITE: 1 };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       tGrass: { value: t.grass }, tDirt: { value: t.dirt }, tRock: { value: t.rock }, tRockN: { value: t.rockN }, tDirtN: { value: t.dirtN }, tSand: { value: t.sand }, tNoise: { value: t.noise },
@@ -80,22 +81,36 @@ function groundMaterial(def: OutdoorDef, t: Textures) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec2 vInfo; varying vec3 vW; varying vec3 vWN; uniform sampler2D tGrass,tDirt,tRock,tRockN,tDirtN,tSand,tNoise; uniform vec3 uGrassTint,uRockTint; uniform vec4 uP; uniform float uHalf;
       float gRock; float gSoft; float gNear;
+      #ifdef LITE
+      vec3 two(sampler2D t, vec2 p, float near){ return texture2D(t, p * mix(0.173, 1.0, step(0.5, near))).rgb; }
+      vec3 tri(sampler2D t, vec3 p, vec3 w){ return texture2D(t, w.y > 0.5 ? p.xz : w.x > w.z ? p.zy : p.xy).rgb; }
+      #else
       vec3 two(sampler2D t, vec2 p, float near){ vec3 a = texture2D(t, p).rgb; vec3 b = texture2D(t, p * 0.173 + 0.37).rgb; return mix(b, a * 0.55 + a * b / max(dot(b, vec3(0.333)), 0.05) * 0.45, near); }
-      vec3 tri(sampler2D t, vec3 p, vec3 w){ return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z; }`)
+      vec3 tri(sampler2D t, vec3 p, vec3 w){ return texture2D(t, p.zy).rgb * w.x + texture2D(t, p.xz).rgb * w.y + texture2D(t, p.xy).rgb * w.z; }
+      #endif`)
       .replace('#include <map_fragment>', `
         float dist = length(vW - cameraPosition); gNear = exp(-dist * 0.012);
         vec3 N = normalize(vWN); float slope = 1.0 - N.y; float h = vInfo.y, d = vInfo.x;
-        vec3 big = texture2D(tNoise, vW.xz * 0.0021).rgb, mid = texture2D(tNoise, vW.xz * 0.017).rgb, fine = texture2D(tNoise, vW.xz * 0.11).rgb;
+        vec3 big = texture2D(tNoise, vW.xz * 0.0021).rgb, mid = texture2D(tNoise, vW.xz * 0.017).rgb, fine;
+        #ifdef LITE
+        fine = mid.brg;
+        #else
+        fine = texture2D(tNoise, vW.xz * 0.11).rgb;
+        #endif
         vec3 grass = two(tGrass, vW.xz * 0.34, gNear) * uGrassTint;
         vec3 straw = vec3(0.40, 0.325, 0.175) * (0.6 + 0.8 * fine.g) ;
         grass = mix(grass, straw, clamp(uP.x + (big.g - 0.5) * 1.5 + (mid.r - 0.5) * 1.1, 0.0, 1.0) * 0.82);
         grass *= 0.72 + 0.56 * mid.b;
         vec3 dirt = two(tDirt, vW.xz * 0.27, gNear) * vec3(2.5, 2.35, 2.1);
         vec3 w3 = pow(abs(N), vec3(5.0)); w3 /= w3.x + w3.y + w3.z;
+        #ifdef LITE
+        vec3 rock = tri(tRock, vW * 0.017 + 0.3, w3) * uRockTint;
+        #else
         // Three sizes of the same stone, none a multiple of another: a mountain seen whole must not show the tile.
         vec3 bend = vec3(texture2D(tNoise, vW.xz * 0.0011).rg, texture2D(tNoise, vW.zy * 0.0013).r) * 9.0;
         vec3 rock = mix(mix(tri(tRock, vW * 0.0043 + bend * 0.05, w3), tri(tRock, vW * 0.017 + 0.3 + bend * 0.12, w3), 0.3 + 0.35 * gNear), tri(tRock, vW * 0.12, w3), 0.12 + 0.5 * gNear) * uRockTint;
         rock *= 0.82 + 0.36 * texture2D(tNoise, vW.xz * 0.0021 + vW.y * 0.0009).g;
+        #endif
         float band = texture2D(tNoise, vec2(vW.x * 0.0006 + vW.z * 0.0004, h * 0.011 + big.r * 0.12)).r;
         rock *= mix(1.0, 0.62 + 0.8 * band, uP.w);
         vec3 sand = two(tSand, vW.xz * 0.21, gNear) * 0.92;
@@ -116,7 +131,7 @@ function groundMaterial(def: OutdoorDef, t: Textures) {
         gRock = max(r0, scree) * (1.0 - snowy); gSoft = snowy + wet;
         diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, 0.45, clamp(gSoft, 0.0, 1.0) * 0.7);')
-      .replace('#include <normal_fragment_maps>', `
+      .replace('#include <normal_fragment_maps>', lite ? '' : `
         { vec3 wn = N;
           vec3 nr = tri(tRockN, vW * 0.12, w3) * 2.0 - 1.0; vec3 nb = tri(tRockN, vW * 0.017 + 0.3, w3) * 2.0 - 1.0;
           vec3 nd = texture2D(tDirtN, vW.xz * 0.5).rgb * 2.0 - 1.0;
@@ -126,7 +141,7 @@ function groundMaterial(def: OutdoorDef, t: Textures) {
   return breathe(m) as THREE.MeshStandardMaterial;
 }
 
-function waterMaterial(def: OutdoorDef, t: Textures) {
+function waterMaterial(def: OutdoorDef, t: Textures, lite: boolean) {
   const w = def.water;
   return new THREE.ShaderMaterial({
     transparent: true, fog: false, depthWrite: false,
@@ -143,7 +158,7 @@ function waterMaterial(def: OutdoorDef, t: Textures) {
         if (vDepth < -0.25) discard;
         vec3 toCam = cameraPosition - vW; float dist = length(toCam); vec3 V = toCam / dist;
         vec2 p = vW.xz; float t = uTime;
-        vec3 a = texture2D(tN, p * 0.055 + vec2(t * 0.012, t * 0.007)).rgb, b = texture2D(tN, p * 0.021 - vec2(t * 0.006, -t * 0.009)).rgb, c = texture2D(tN, p * 0.17 + vec2(-t * 0.021, t * 0.026)).rgb, e = texture2D(tN, p * 0.0042 + t * 0.0011).rgb;
+        vec3 a = texture2D(tN, p * 0.055 + vec2(t * 0.012, t * 0.007)).rgb, b = texture2D(tN, p * 0.021 - vec2(t * 0.006, -t * 0.009)).rgb, c = ${lite ? 'vec3(0.5)' : 'texture2D(tN, p * 0.17 + vec2(-t * 0.021, t * 0.026)).rgb'}, e = ${lite ? 'b.grb' : 'texture2D(tN, p * 0.0042 + t * 0.0011).rgb'};
         float nearK = exp(-dist * 0.006);
         vec2 n2 = ((a.xy - 0.5) * 0.9 + (b.xy - 0.5) * 1.0 + (c.xy - 0.5) * 0.8 * nearK + (e.xy - 0.5) * 0.9) * mix(0.34, 0.55, uWaves) * mix(0.35, 1.0, exp(-dist * 0.0018));
         vec3 N = normalize(vec3(n2.x, 1.0, n2.y));
@@ -165,12 +180,14 @@ function waterMaterial(def: OutdoorDef, t: Textures) {
         float fa = 1.0 - exp(-pow(uFog * dist, 1.35));
         col = mix(col, skyGradient(normalize(vec3(-V.x, 0.015, -V.z))), fa); alpha = mix(alpha, 1.0, fa);
         gl_FragColor = vec4(col, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }`,
   });
 }
 
 /** Asphalt ribbon with painted lines, worn edges and patches. */
-export function buildRoad(def: OutdoorDef, t: Textures, length: number) {
+export function buildRoad(def: OutdoorDef, t: Textures, length: number, lite = false) {
   const n = 2200, half = def.roadHalf, cols = [-half, -half * 0.5, 0, half * 0.5, half], g = new THREE.BufferGeometry(), pos: number[] = [], uv: number[] = [], idx: number[] = [], nor: number[] = [];
   let s = 0, px = 0, pz = 0;
   for (let i = 0; i <= n; i++) {
@@ -188,11 +205,11 @@ export function buildRoad(def: OutdoorDef, t: Textures, length: number) {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR = uv; vW = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vW; uniform sampler2D tA, tAN, tNoise; uniform float uHalf, uDash; float gPaint;')
       .replace('#include <map_fragment>', `
-        vec3 A = texture2D(tA, vW.xz * 0.42).rgb, big = texture2D(tNoise, vW.xz * 0.035).rgb, fine = texture2D(tNoise, vW.xz * 0.9).rgb;
+        vec3 A = texture2D(tA, vW.xz * 0.42).rgb, big = texture2D(tNoise, vW.xz * 0.035).rgb, fine = ${lite ? 'big.gbr' : 'texture2D(tNoise, vW.xz * 0.9).rgb'};
         vec3 c = pow(A, vec3(1.05)) * vec3(1.0, 1.0, 1.0) * (0.93 + 0.2 * big.r) * 1.5;
         float ax = abs(vR.x); // tyre tracks polish the surface, the crown stays darker
         c *= 1.0 + 0.10 * exp(-pow((ax - uHalf * 0.5) * 2.4, 2.0));
-        c = mix(c, c * 0.72, smoothstep(0.70, 0.72, texture2D(tNoise, vW.xz * vec2(0.013, 0.017) + 0.2).g) * 0.6);
+        ${lite ? '' : 'c = mix(c, c * 0.72, smoothstep(0.70, 0.72, texture2D(tNoise, vW.xz * vec2(0.013, 0.017) + 0.2).g) * 0.6);'}
         float aa = fwidth(vR.x) + 0.004;
         float edge = 1.0 - smoothstep(0.055, 0.055 + aa, abs(ax - uHalf + 0.32));
         float mid = (1.0 - smoothstep(0.055, 0.055 + aa, ax)) * step(fract(vR.y / uDash), 0.5);
@@ -201,14 +218,14 @@ export function buildRoad(def: OutdoorDef, t: Textures, length: number) {
         c = mix(c, vec3(0.30, 0.25, 0.18), smoothstep(uHalf - 0.28, uHalf, ax + (fine.g - 0.5) * 0.35) * 0.75);
         diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.88, 0.6, gPaint);')
-      .replace('#include <normal_fragment_maps>', '{ vec3 q = texture2D(tAN, vW.xz * 0.42).rgb * 2.0 - 1.0; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1.1, -q.y)), 0.0)).xyz); }');
+      .replace('#include <normal_fragment_maps>', lite ? '' : '{ vec3 q = texture2D(tAN, vW.xz * 0.42).rgb * 2.0 - 1.0; normal = normalize((viewMatrix * vec4(normalize(vec3(q.x, 1.1, -q.y)), 0.0)).xyz); }');
   };
   const mesh = new THREE.Mesh(g, breathe(m)); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.name = 'strada';
   return mesh;
 }
 
 /** Dry-stone parapet on the sea side where the drop is steep, or mountain delineator posts. */
-export function buildRoadside(def: OutdoorDef, t: Textures) {
+export function buildRoadside(def: OutdoorDef, t: Textures, lite = false) {
   const g = new THREE.Group(), r = rng(5);
   if (def.id === 'costa') {
     const pos: number[] = [], uv: number[] = [], idx: number[] = [], n = 1500, prof = [[0, -0.6], [0, 0.52], [0.05, 0.6], [0.37, 0.6], [0.42, 0.52], [0.42, -1.4]]; let on = false, s = 0;
@@ -227,7 +244,7 @@ export function buildRoadside(def: OutdoorDef, t: Textures) {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = uv;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vS; uniform sampler2D tR, tNoise;
         vec2 h2(vec2 p){ return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }`)
-        .replace('#include <map_fragment>', `
+        .replace('#include <map_fragment>', lite ? 'vec2 p = vS * vec2(3.1, 5.2); p.x += floor(p.y) * 0.37; vec2 f = abs(fract(p) - 0.5); diffuseColor.rgb *= texture2D(tR, vS * 0.6 + h2(floor(p))).rgb * (0.75 + 0.6 * h2(floor(p)).x) * mix(1.25, 0.4, smoothstep(0.38, 0.5, max(f.x, f.y)));' : `
           vec2 p = vS * vec2(3.1, 5.2); p.x += floor(p.y) * 0.37; vec2 ip = floor(p), f = fract(p); float d1 = 9.0, d2 = 9.0; vec2 id = ip;
           for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 q = o + 0.5 + (h2(ip + o) - 0.5) * 0.75 - f; float d = dot(q, q); if (d < d1) { d2 = d1; d1 = d; id = ip + o; } else if (d < d2) d2 = d; }
           float gapK = smoothstep(0.015, 0.09, sqrt(d2) - sqrt(d1)); vec3 st = texture2D(tR, vS * 0.6 + h2(id)).rgb;

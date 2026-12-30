@@ -1,5 +1,12 @@
 # Novità
 
+## 0.2.1 (30 dicembre 2026)
+
+- Fire TV: i menu rispondono subito al telecomando. Prima la scena 3D girava anche dietro ai menu e i tasti aspettavano la fine dei disegni in coda; ora si accende solo per l'allenamento, e una nuova immagine parte solo quando la precedente è finita.
+- Fire TV: scena più leggera e bordi di alberi ed erba meno a blocchi. L'app non salva più 25 MB sulla Stick e apre sempre la versione più recente.
+- Aggiornamenti: mentre scarica una nuova versione si vede una barra con la percentuale, poi il pulsante Aggiorna.
+- Nel Profilo, Qualità grafica ha anche "Immagine ferma", per i dispositivi più lenti.
+
 ## 0.2.0 (30 dicembre 2026)
 
 - Ritmo e battito in grande. Accanto alle pedalate (o ai passi) e ai watt c'è l'obiettivo, con una freccia che dice se aumentare o rallentare e un segno di spunta quando va bene. Il battito mostra le cinque zone.
