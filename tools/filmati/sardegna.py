@@ -1,0 +1,76 @@
+"""Una strada sul mare in Sardegna: graniti rosati, macchia bassa, acqua turchese."""
+import math
+import numpy as np, bpy
+from base import *
+
+LENGTH, KMH, EXPOSURE, ASIDE = 480, 14.0, 0.65, -2.2
+def build(ris, quality=1.0):
+    r = np.random.default_rng(11)
+    road = Road(LENGTH, lambda t: 0.30 * np.sin(t / 88) + 0.22 * np.sin(t / 143 + 1.1) + 0.10 * np.sin(t / 47 + 2), lambda t: 17 + 3.2 * np.sin(t / 97) + 1.6 * np.sin(t / 41 + 1))
+    HALF = 3.1
+    # ---- terreno
+    def height(x, y, t, s, detail=True):
+        z0 = np.interp(t, road.t, road.z); n = fbm(x / 60, y / 60, 5, 3); n2 = fbm(x / 9, y / 9, 4, 8); big = fbm(x / 420, y / 420, 5, 21)
+        right = z0 + smooth(4.2, 16, s) * (1.6 + 1.5 * n) + smooth(8, 420, s) * (95 + 60 * big) + smooth(6, 40, s) * n * 4 + smooth(5, 14, s) * n2 * 0.55
+        w = 34 + 26 * fbm(t / 70, t * 0 + 3.3, 3, 5) + 12 * np.sin(t / 60)               # distanza della riva dalla strada
+        d = -s; cliff = z0 * (1 - smooth(5.2, np.maximum(w, 14), d) ** 0.8) ; rough = smooth(5, 12, d) * (n2 * 1.1 + n * 2.2) * (1 - smooth(w * 0.9, w * 1.5, d) * 0.6)
+        under = -np.maximum(d - w, 0) * 0.075 * (1 + 0.5 * n); left = cliff + rough + np.maximum(under, -30)
+        # promontori lontani che chiudono il golfo
+        far = smooth(260, 900, d) * (np.clip(ridged(x / 900 + 3.1, y / 900 + 1.7, 6, 31) - 0.60, -0.3, 1) * 300 + n * 5) - 40 * (1 - smooth(260, 900, d)); k = 12; left = np.where(d > 150, np.maximum(left, far) + np.maximum(k - np.abs(left - far), 0) ** 2 / (4 * k), left)
+        return np.where(s > 0, right, left) - 0.05 * smooth(3.0, 4.0, np.abs(s))
+    ground = Mat('terreno'); g = ground; P = g.pos(); slope = g.new('SeparateXYZ', {0: g.new('NewGeometry').outputs['True Normal']}).outputs[2]
+    soil, grit, cliff = g.photo(f'{ris}/coast_sand_rocks_02', g.scaled(P, 0.36), True), g.photo(f'{ris}/aerial_grass_rock', g.scaled(P, 0.055), True), g.photo(f'{ris}/rock_face_03', g.scaled(P, 0.13), True)
+    steep = g.math('ADD', g.ramp(slope, 0.86, 0.66), g.math('MULTIPLY', g.math('SUBTRACT', g.noise(0.35, 5, P), 0.5), 0.7), clamp=True); veg = g.ramp(g.noise(0.11, 6, P), 0.50, 0.72)
+    pink = g.mix(1.0, cliff['diff'], (1.0, 0.80, 0.66), 'MULTIPLY'); sand = g.mix(1.0, soil['diff'], (1.0, 0.86, 0.70), 'MULTIPLY'); bush = g.mix(1.0, grit['diff'], (1.15, 0.92, 0.74), 'MULTIPLY')
+    low = g.mix(veg, sand, bush); col = g.mix(steep, low, pink); wet = g.ramp(g.new('SeparateXYZ', {0: P}).outputs[2], 0.9, 0.1); col = g.mix(wet, col, g.mix(1.0, col, (0.42, 0.40, 0.38), 'MULTIPLY'))
+    h = g.mix(steep, soil['disp'], cliff['disp']); ground = g.finish(col, g.mix(wet, (0.92, 0.92, 0.92), (0.35, 0.35, 0.35)), h, 0.22, 0.9)
+    ts = np.arange(-30, LENGTH + 260, 0.5 / quality ** 0.5); ss = np.concatenate([-np.geomspace(3.0, 95, int(150 * quality ** 0.5))[::-1], [-1, 1], np.geomspace(3.0, 70, int(130 * quality ** 0.5))])
+    X, Y, Z, _ = road.at(ts[:, None], ss[None, :]); T, S = np.broadcast_to(ts[:, None], X.shape), np.broadcast_to(ss[None, :], X.shape); H = height(X, Y, T, S)
+    H = np.where(np.abs(S) < 3.05, np.broadcast_to(Z, X.shape) - 0.06, H); grid('vicino', X, Y, H, ground, flip=True)
+    cx, cy, _, _ = road.at(np.array([LENGTH / 2])); a = np.linspace(-2600, 2600, 700); a = np.sign(a) * (np.abs(a) / 2600) ** 1.7 * 2600; XX, YY = np.meshgrid(a + cx[0], a + cy[0], indexing='ij'); T2, S2 = (q.reshape(XX.shape) for q in road.near(XX, YY)); HH = height(XX, YY, T2, S2)
+    HH -= 3.5 * (1 - smooth(55, 68, S2)) * (S2 > 0) + 3.5 * (1 - smooth(75, 93, -S2)) * (S2 <= 0); grid('lontano', XX, YY, HH, ground, flip=True)
+    # ---- mare: turchese dove il fondo è vicino, schiuma a riva
+    w = Mat('mare'); a = np.linspace(-1, 1, 900); a = np.sign(a) * np.abs(a) ** 2.6 * 14000; SX, SY = np.meshgrid(a + cx[0], a + cy[0], indexing='ij'); t3, s3 = (q.reshape(SX.shape) for q in road.near(SX, SY)); depth = -height(SX, SY, t3, s3); sea = Mat('mare'); P = sea.pos(); dp = sea.attr('fondo')
+    clock = sea.new('Value'); clock.name = clock.label = 'tempo'; clock = clock.outputs[0]
+    dn = sea.math('ADD', dp, sea.math('MULTIPLY', sea.math('SUBTRACT', sea.noise(0.045, 4, P), 0.5), 3.0)); shade = sea.mix(sea.ramp(dn, 0.0, 2.2), (0.30, 0.62, 0.55), sea.mix(sea.ramp(dn, 1.5, 7.0), (0.015, 0.36, 0.42), sea.mix(sea.ramp(dn, 5.0, 24.0), (0.004, 0.13, 0.27), (0.002, 0.035, 0.125))))
+    def wave(k, sp, det): return sea.new('TexNoise', {'Scale': k, 'Detail': det, 'Roughness': 0.6, 'Vector': P, 'W': sea.math('MULTIPLY', clock, sp)}, noise_dimensions='4D').outputs[0]
+    hgt = sea.math('ADD', sea.math('MULTIPLY', wave(0.10, 0.25, 3), 1.2), sea.math('ADD', sea.math('MULTIPLY', wave(0.6, 0.5, 4), 0.34), sea.math('MULTIPLY', wave(3.0, 0.9, 3), 0.05)))
+    edge = sea.math('ADD', dp, sea.math('MULTIPLY', sea.math('SUBTRACT', wave(0.35, 0.35, 5), 0.5), 1.8)); foam = sea.math('MULTIPLY', sea.ramp(edge, 0.55, 0.05), sea.ramp(wave(1.6, 0.6, 7), 0.44, 0.60)); shade = sea.mix(foam, shade, (0.85, 0.88, 0.88))
+    sea_m = sea.finish(shade, sea.mix(foam, (0.07, 0.07, 0.07), (0.7, 0.7, 0.7)), hgt, 1.0, 0.5, IOR=1.33); grid('mare', SX, SY, np.zeros_like(SX), sea_m, attrs={'fondo': np.clip(depth, -5, 60)}, flip=True)
+    # ---- asfalto con le righe consumate
+    m = Mat('asfalto'); uv = m.new('UVMap').outputs[0]; xy = m.new('SeparateXYZ', {0: uv}); u, v = xy.outputs[0], xy.outputs[1]; ph = m.photo(f'{ris}/clean_asphalt', m.scaled(uv, 0.45)); old = m.photo(f'{ris}/asphalt_02', m.scaled(uv, 0.21)); grain, spots = m.noise(28, 5, uv), m.noise(0.55, 5, uv)
+    side = m.math('ABSOLUTE', m.math('SUBTRACT', u, HALF)); edge_l = m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', side, 2.78)), 0.066, 0.056); mid = m.math('MULTIPLY', m.ramp(side, 0.064, 0.054), m.math('LESS_THAN', m.math('MODULO', m.math('ADD', v, 100.0), 7.5), 3.0))
+    paint = m.math('MULTIPLY', m.math('MAXIMUM', edge_l, mid), m.ramp(m.math('ADD', grain, m.math('MULTIPLY', spots, 0.5)), 0.42, 0.66)); tone = m.mix(m.ramp(spots, 0.3, 0.75), (1.25, 1.20, 1.13), (1.45, 1.40, 1.33)); tar = m.mix(1.0, m.mix(m.ramp(spots, 0.45, 0.62), ph['diff'], m.mix(1.0, old['diff'], (0.85, 0.83, 0.8), 'MULTIPLY')), tone, 'MULTIPLY'); tar = m.mix(0.55, tar, m.mix(m.ramp(m.noise(95, 2, uv), 0.35, 0.68), (0.05, 0.05, 0.05), (0.42, 0.41, 0.39)), 'OVERLAY')
+    track = m.ramp(m.math('ABSOLUTE', m.math('SUBTRACT', m.math('ABSOLUTE', m.math('SUBTRACT', side, 1.45)), 0.0)), 0.55, 0.1); tar = m.mix(m.math('MULTIPLY', track, 0.12), tar, (0.10, 0.10, 0.10)); dust = m.math('MULTIPLY', m.ramp(m.math('ADD', side, m.math('MULTIPLY', m.noise(1.7, 6, uv), 0.6)), 3.05, 3.45), 0.9); tar = m.mix(dust, tar, (0.42, 0.32, 0.22))
+    asphalt = m.finish(m.mix(paint, tar, (0.72, 0.71, 0.67)), m.mix(paint, ph['rough'], (0.6, 0.6, 0.6)), ph['disp'], 0.02, 1.0); ts = np.arange(-30, LENGTH + 260, 0.5); c = np.linspace(-HALF, HALF, 25); strip('strada', road, ts, [(q, 0.045 * (1 - (q / HALF) ** 2) + 0.0) for q in c], asphalt, flip=True)
+    # ---- muretto a secco, poi guardrail
+    wall = Mat('muretto'); P = wall.new('UVMap').outputs[0]; ph = wall.photo(f'{ris}/medieval_blocks_05', wall.scaled(P, 0.42)); wm = wall.finish(wall.mix(1.0, ph['diff'], (1.0, 0.88, 0.76), 'MULTIPLY'), 0.9, ph['disp'], 0.10, 1.0)
+    for a, b in ((-30, 168), (330, LENGTH + 250)):
+        tw = np.arange(a, b, 0.12); prof = [(-3.62, -0.5)] + [(-3.62 - 0.02 * i, 0.02 + 0.075 * i) for i in range(8)] + [(-3.80, 0.60), (-3.95, 0.62), (-4.10, 0.60)] + [(-4.14, 0.5 - 0.2 * i) for i in range(12)]
+        o = strip('muretto', road, tw, prof, wm, flip=True); co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3); co += np.stack([fbm(co[:, 0] * 2.7 + co[:, 2] * 3, co[:, 1] * 2.7 + co[:, 2] * 2, 3, 40 + i) for i in range(3)], -1) * 0.045; o.data.vertices.foreach_set('co', co.ravel()); o.data.update()
+    steel = Mat('zinco'); sn = steel.noise(9, 5, steel.pos()); zinc = steel.finish(steel.mix(sn, (0.42, 0.43, 0.43), (0.62, 0.63, 0.63)), steel.math('ADD', steel.math('MULTIPLY', sn, 0.3), 0.32), Metallic=0.9)
+    beam = [(-3.62, 0.44), (-3.55, 0.47), (-3.54, 0.51), (-3.61, 0.565), (-3.62, 0.60), (-3.61, 0.635), (-3.54, 0.69), (-3.55, 0.73), (-3.62, 0.76)]; strip('guardrail', road, np.arange(166, 332, 0.5), beam, zinc, flip=True); bpy.context.object
+    bpy.ops.mesh.primitive_cube_add(size=1); post = bpy.context.object; post.scale = (0.09, 0.05, 1.3); bpy.ops.object.transform_apply(scale=True); post.data.materials.append(zinc); bpy.context.scene.collection.objects.unlink(post); tp = np.arange(167, 332, 3.0); x, y, z, hd = road.at(tp, -3.70); scatter('paletti', [post], x, y, z + 0.1, 1.0, rot=-hd)
+    # ---- piante e sassi
+    def spots(n, lo, hi, side, power=1.0, t0=-8, t1=LENGTH + 240):
+        t = r.uniform(t0, t1, int(n * quality)); d = lo + (hi - lo) * r.random(len(t)) ** power; s = d * side; x, y, _, _ = road.at(t, s); return x, y, t, s
+    def put(name, objs, n, lo, hi, side, size, power=1.0, keep=None, sink=0.03, tilt=0.06, seed=1, above=1.6):
+        x, y, t, s = spots(n, lo, hi, side, power); z = height(x, y, t, s); ok = z > above
+        if keep: ok &= keep(x, y, t, s)
+        e = np.maximum(0.6, 0.35 * size[1]); sl = np.zeros(len(x))
+        if len(x) < 30000:
+            zs = np.stack([height(x + e * p, y + e * q, *road.near(x + e * p, y + e * q)) for p, q in ((1, 0), (-1, 0), (0, 1), (0, -1))]); sl = (zs.max(0) - zs.min(0)) / (2 * e); z = np.minimum(z, zs.mean(0)) if size[1] < 3 else np.minimum(z, zs.min(0))
+        ok &= sl < 1.0
+        x, y, z = x[ok], y[ok], z[ok]; sc = r.uniform(*size, len(x)); scatter(name, objs, x, y, z - sink * sc, sc, tilt=tilt, seed=seed)
+    M = lambda a, names, hue=None: models(ris, a, names, hue); patch = lambda k, lo, sd: (lambda x, y, t, s: fbm(x / k, y / k, 3, sd) + r.normal(0, 0.18, len(x)) > lo)
+    lent = M('searsia_lucida', [f'searsia_lucida_{k}_LOD1' for k in 'abc'], (0.5, 0.85, 0.75)); big = M('searsia_burchellii', [f'searsia_burchellii_{k}_LOD2' for k in ('large', 'medium', 'small')], (0.5, 0.8, 0.8)); roo = M('wild_rooibos_bush', ['wild_rooibos_bush_a_LOD1', 'wild_rooibos_bush_b_LOD1'], (0.49, 0.75, 0.9))
+    sh = M('shrub_01', [f'shrub_01_{k}_LOD1' for k in 'abc'], (0.49, 0.8, 0.9)); trees = M('island_tree_01', ['island_tree_01_LOD1'], (0.5, 0.8, 0.85)) + M('island_tree_02', ['island_tree_02_LOD1'], (0.5, 0.8, 0.85)) + M('island_tree_03', ['island_tree_03_LOD1'], (0.5, 0.8, 0.85))
+    gr = M('grass_medium_01', [f'grass_medium_01_{k}_LOD1' for k in ('large_a', 'large_b', 'large_c')], (0.43, 0.95, 2.1)); gr2 = M('grass_medium_02', [f'grass_medium_02_{k}' for k in 'bcde'], (0.43, 0.95, 2.2))
+    put('erba secca destra', gr + gr2, 170000, 3.5, 26, 1, (0.9, 2.3), 1.5, patch(7, -0.25, 50), 0.01, 0.12, 2); put('erba secca sinistra', gr + gr2, 90000, 4.4, 22, -1, (0.9, 2.1), 1.4, patch(7, -0.2, 51), 0.01, 0.12, 3)
+    put('cisto destra', roo + sh, 15000, 4.4, 45, 1, (1.0, 2.3), 1.4, patch(9, -0.05, 52), 0.03, 0.1, 4); put('cisto sinistra', roo + sh, 8000, 4.8, 34, -1, (0.9, 1.9), 1.2, patch(9, -0.05, 53), 0.03, 0.1, 5)
+    put('lentisco destra', lent + big[1:], 4200, 6.5, 75, 1, (0.55, 1.15), 1.2, patch(16, -0.12, 54), 0.05, 0.05, 6); put('lentisco sinistra', lent, 1000, 6.5, 34, -1, (0.4, 0.8), 1.0, patch(16, 0.05, 55), 0.05, 0.05, 7)
+    put('macchia lontana', lent + big, 17000, 45, 420, 1, (0.8, 1.9), 1.2, patch(40, -0.2, 56), 0.05, 0.05, 8); put('alberi', trees, 130, 8.5, 60, 1, (0.9, 1.7), 1.0, patch(30, 0.0, 57), 0.04, 0.04, 9); put('alberi al mare', trees, 16, 8, 20, -1, (0.7, 1.1), 1.0, None, 0.04, 0.05, 10)
+    pinkish = (0.49, 0.85, 0.95); rocks = M('namaqualand_boulder_02', ['namaqualand_boulder_02_LOD2'], pinkish) + M('namaqualand_boulder_05', ['namaqualand_boulder_05_LOD1'], pinkish)
+    put('graniti destra', rocks, 240, 7, 80, 1, (0.8, 4.2), 1.3, patch(22, 0.05, 58), 0.12, 0.25, 11); put('graniti a mare', rocks, 900, 9, 70, -1, (0.9, 4.6), 0.9, None, 0.15, 0.3, 12, above=-1.2); put('sassi', M('rock_07', ['rock_07_LOD1'], pinkish), 5200, 3.3, 14, 1, (0.2, 1.1), 1.6, None, 0.02, 0.5, 13); put('sassi a sinistra', M('rock_07', ['rock_07_LOD1'], pinkish), 2600, 4.3, 14, -1, (0.2, 1.1), 1.4, None, 0.02, 0.5, 14)
+    sky(f'{ris}/kloofendal_48d_partly_cloudy_puresky/kloofendal_48d_partly_cloudy_puresky.hdr', math.radians(96), 1.0); haze((0.46, 0.63, 0.86), 3200, 0.85, 0.85)
+    return road
