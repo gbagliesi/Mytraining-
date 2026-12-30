@@ -4,7 +4,7 @@ import type { Source } from '../app/engine';
 import { KIND_LABEL, MACHINE_KINDS } from '../core/types';
 import { DIFFICULTIES, duration, sized } from '../core/workouts';
 import { unlockAudio } from '../coach/voice';
-import { SCENES } from '../world/scenes';
+import { PLACES } from '../world/filmati';
 import { FilmDialog } from './Films';
 import { minutes } from './format';
 import { Icon } from './icons';
@@ -14,7 +14,7 @@ export function Allenati() {
   const { choice, choose, packs, films, hub: ble, start, go, profile, setProfile } = useApp(), [ask, setAsk] = useState(false), [adding, setAdding] = useState(false);
   const list = allWorkouts(packs).filter((w) => w.kinds.includes(choice.kind)).map((w) => sized(w, choice.minutes)), w = list.find((x) => x.id === choice.workoutId) ?? list[1], film = films.find((f) => f.id === choice.filmId), diff = DIFFICULTIES.find((d) => d.id === w.difficulty)!.name;
   const linked = ble.machine === 'on' && hub.link?.kind === choice.kind;
-  const begin = (source: Source) => { unlockAudio(); setAsk(false); start({ workout: w, kind: choice.kind, source, film, sceneName: film?.title ?? SCENES.find((s) => s.id === choice.scene)!.name }); };
+  const begin = (source: Source) => { unlockAudio(); setAsk(false); start({ workout: w, kind: choice.kind, source, film, sceneName: film?.title ?? PLACES.find((s) => s.id === choice.scene)!.name }); };
   return (
     <main className="home">
       <Version />
@@ -24,7 +24,7 @@ export function Allenati() {
           <Choices label="Attrezzo" value={choice.kind} onPick={(kind) => choose({ kind })} options={MACHINE_KINDS.map((k) => ({ id: k, name: KIND_LABEL[k], label: <><Icon n={k} size={26} /><span>{KIND_LABEL[k]}</span></> }))} />
           <h2>Dove</h2>
           <div className="places">
-            {SCENES.map((s) => <button key={s.id} type="button" aria-pressed={!film && choice.scene === s.id} onClick={() => choose({ scene: s.id, filmId: undefined })}><img src={`./scene/${s.id}.webp`} alt="" /><span><b>{s.name}</b>{s.place}</span></button>)}
+            {PLACES.map((s) => <button key={s.id} type="button" aria-pressed={!film && choice.scene === s.id} onClick={() => choose({ scene: s.id, filmId: undefined })}><img src={`./scene/${s.id}.webp`} alt="" /><span><b>{s.name}</b>{s.place}</span></button>)}
             {films.map((f) => <button key={f.id} type="button" aria-pressed={film?.id === f.id} onClick={() => choose({ filmId: f.id })}><em><Icon n="film" size={30} /></em><span><b>{f.title}</b>{f.youtube ? 'Video YouTube' : `Ripresa reale, ${minutes(f.seconds)}`}</span></button>)}
             <button type="button" className="add" onClick={() => setAdding(true)}><Icon n="plus" size={26} /><span><b>Ripresa reale</b>Aggiungi un video in soggettiva</span></button>
           </div>

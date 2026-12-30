@@ -4,7 +4,7 @@ import { FilmedScene } from './FilmedScene';
 import type { Tour } from '../core/tour';
 import type { Engine } from '../app/engine';
 import type { Profile, MachineKind } from '../core/types';
-import type { SceneId } from '../world/scenes';
+import { isLive, type SceneId } from '../world/scenes';
 import type { View } from '../world/views';
 import type { World as WorldType } from '../world/world';
 
@@ -16,7 +16,7 @@ interface Props { scene: SceneId; kind: MachineKind; view: View; profile: Profil
 export function Stage({ scene, kind, view, profile, place, titled, active, onFail }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null), live = useRef(active), [ready, setReady] = useState(false), [part, setPart] = useState(0), [lost, setLost] = useState(0), [world, setWorld] = useState<WorldType>(), made = useRef<{ world: WorldType; key: string } | undefined>(undefined);
   // A television builds and draws the 3D scene only for the workout: its menus must answer the remote at once.
-  const mode = sceneMode(profile.quality), still = mode !== '3d', open = !still && (!isTv || active), [wanted, setWanted] = useState(open); if (open && !wanted) setWanted(true);
+  const mode = sceneMode(profile.quality, scene), still = mode !== '3d', open = !still && (!isTv || active), [wanted, setWanted] = useState(open); if (open && !wanted) setWanted(true);
   live.current = active;
   useEffect(() => {
     let raf = 0, last = performance.now();
@@ -43,7 +43,7 @@ export function Stage({ scene, kind, view, profile, place, titled, active, onFai
     return () => { dead = true; };
   }, [world, open, scene, kind, profile.avatar, profile.coach]);
   useEffect(() => { // the map of the route does not need the 3D scene
-    if (!still || !active || place !== 'pieno' || scene === 'studio') return; let dead = false;
+    if (!still || !active || place !== 'pieno' || !isLive(scene)) return; let dead = false;
     void Promise.all([import('../world/route'), import('../world/scenes')]).then(([{ Route }, { OUTDOOR }]) => { if (!dead) stage.tour = new Route(OUTDOOR[scene]).tour(); }).catch(() => undefined);
     return () => { dead = true; stage.tour = undefined; };
   }, [still, active, place, scene]);

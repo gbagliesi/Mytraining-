@@ -1,4 +1,5 @@
 import type { Profile } from '../core/types';
+import { isLive, type SceneId } from '../world/scenes';
 
 /** Television mode: larger type, lighter graphics, everything reachable with the arrows of a remote. */
 const q = new URLSearchParams(globalThis.location?.search).get('tv');
@@ -6,7 +7,7 @@ const q = new URLSearchParams(globalThis.location?.search).get('tv');
 export const isTv = q ? q !== '0' : /\bAFT\w+|MytrainingTV|SMART-TV|GoogleTV|BRAVIA|Android TV/i.test(globalThis.navigator?.userAgent ?? '');
 
 /** How the scene is shown. A stick cannot compute it, so unless asked otherwise a television plays it as a film; elsewhere it is a choice. */
-export const sceneMode = (q: Profile['quality']): '3d' | 'filmata' | 'ferma' => (q === 'ferma' || q === 'filmata' ? q : !isTv || q === 'alta' ? '3d' : 'filmata');
+export const sceneMode = (q: Profile['quality'], scene: SceneId = 'costa'): '3d' | 'filmata' | 'ferma' => (q === 'ferma' || q === 'filmata' ? q : scene !== 'studio' && !isLive(scene) ? 'filmata' : !isTv || q === 'alta' ? '3d' : 'filmata');
 
 const FOCUS = 'button:not(:disabled), a[href], input:not(:disabled), select, [tabindex="0"]';
 /** Moves the focus to the nearest control in the pressed direction, the way a television interface does. */

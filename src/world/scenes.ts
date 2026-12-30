@@ -1,16 +1,23 @@
 import { clamp, fbm, mix, noise2, ridged, smooth } from './noise';
 
-export type SceneId = 'costa' | 'alpi' | 'studio';
+/** Scenes that also exist in 3D. The others are only films. */
+export type LiveScene = 'costa' | 'alpi';
+export type SceneId = LiveScene | 'studio' | 'sardegna' | 'dolomiti' | 'lemano';
 export type Species = 'pineA' | 'pineB' | 'aspen' | 'oak' | 'cypress' | 'umbrella' | 'olive' | 'bush';
 
 export const SCENES: { id: SceneId; name: string; place: string; blurb: string }[] = [
   { id: 'costa', name: 'Costa', place: 'Isola mediterranea, cielo di mare', blurb: 'Una strada litoranea tra pini, ulivi e mare aperto.' },
   { id: 'alpi', name: 'Lago alpino', place: 'Conca dolomitica, mattina d\'autunno', blurb: 'L\'anello del lago, tra larici dorati e pareti di roccia.' },
+  { id: 'sardegna', name: 'Sardegna', place: 'Filmato, strada sul mare con Tavolara', blurb: 'Graniti rosati, macchia e acqua turchese.' },
+  { id: 'dolomiti', name: 'Dolomiti', place: 'Filmato, paesini sotto le Odle', blurb: 'Prati, masi e campanili in Val di Funes.' },
+  { id: 'lemano', name: 'Lago Lemano', place: 'Filmato, vigneti verso Montreux', blurb: 'Terrazze di vite, il lago e le Alpi di fronte.' },
   { id: 'studio', name: 'Studio', place: 'Sala indoor, luci basse', blurb: 'Tu, l\'istruttore e la macchina. Nessuna distrazione.' },
 ];
 
+export const isLive = (s: SceneId): s is LiveScene => s === 'costa' || s === 'alpi';
+
 export interface OutdoorDef {
-  id: 'costa' | 'alpi';
+  id: LiveScene;
   /** Route radius around the scene's centre, by angle. The road, the terrain and the water all use these polar coordinates. */
   radius(a: number): number;
   roadHeight(a: number): number;
@@ -105,4 +112,4 @@ const alpi: OutdoorDef = {
   water: { deep: 0x0d3f45, shallow: 0x3c9c86, clarity: 6.5, waves: 0.28 },
 };
 
-export const OUTDOOR: Record<'costa' | 'alpi', OutdoorDef> = { costa, alpi };
+export const OUTDOOR: Record<LiveScene, OutdoorDef> = { costa, alpi };

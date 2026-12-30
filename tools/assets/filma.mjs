@@ -40,5 +40,5 @@ for (let i = 0; i < n + fade; i++) {
 }
 await b.close();
 for (let i = 0; i < n + fade; i++) if (!existsSync(name(i))) { console.log('parte', part, 'pronta: il video lo monta chi finisce per ultimo'); process.exit(0); }
-await new Promise((r) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${tmp}/%05d.jpg`, '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', road ? '24' : '22', '-maxrate', light || !road ? '3500k' : '7000k', '-bufsize', '14000k', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-level', '4.0', '-g', '48', '-movflags', '+faststart', out], { stdio: 'inherit' }).on('close', r));
+await new Promise((r) => spawn('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', `${tmp}/%05d.jpg`, '-filter_complex', chain, '-map', '[v]', '-c:v', 'libx264', '-preset', 'slow', '-crf', road ? '24' : '22', '-maxrate', light || !road ? '3500k' : '5000k', '-bufsize', '10000k', '-pix_fmt', 'yuv420p', '-profile:v', 'main', '-level', '4.0', '-g', '48', '-movflags', '+faststart', out], { stdio: 'inherit' }).on('close', r));
 console.log(out, 'fatto', n, 'immagini,', Math.round((Date.now() - t0) / 1000), 's');

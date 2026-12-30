@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MachineKind } from '../core/types';
-import { coachSheet, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
+import { coachSheets, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
+import { isTv } from '../app/tv';
 import type { SceneId } from '../world/scenes';
 
 /** Plays, pauses and paces a silent film. Small changes of pace are ignored: each one costs the player a hiccup. */
@@ -13,7 +14,7 @@ function pace(v: HTMLVideoElement | null, rate: number) {
 
 /** The scene as a film, for televisions and for whoever prefers it: a road that runs at the athlete's speed, and the instructor who keeps the athlete's rhythm. */
 export function FilmedScene({ scene, kind, coach, boxed, state, onFail }: { scene: SceneId; kind: MachineKind; coach: string; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; onFail(m: string): void }) {
-  const road = useRef<HTMLVideoElement>(null), person = useRef<HTMLCanvasElement>(null), url = boxed || kind === 'rower' ? undefined : roadFilm(scene), [bad, setBad] = useState<string[]>([]), [seen, setSeen] = useState(false), sheet = coachSheet(kind, coach);
+  const road = useRef<HTMLVideoElement>(null), person = useRef<HTMLCanvasElement>(null), url = boxed || kind === 'rower' ? undefined : roadFilm(scene), [bad, setBad] = useState<string[]>([]), [seen, setSeen] = useState(false), sheets = coachSheets(kind, coach, isTv), sheet = sheets.urls[0], { width, height } = sheets;
   /** The still picture takes over, and the screen says why: a television has no console to look at. */
   const giveUp = (why: string) => { if (!url) return; setBad((l) => [...l, url]); onFail(`Il filmato della strada non parte su questo dispositivo (${why}). Resta l'immagine ferma.`); };
   useEffect(() => {
@@ -23,19 +24,21 @@ export function FilmedScene({ scene, kind, coach, boxed, state, onFail }: { scen
     return () => clearInterval(t);
   }, [kind, url]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    const img = new Image(); let raf = 0, last = 0, turn = 0, rhythm = 0, drawn = -1, tries = 0, retry = 0; setSeen(false);
+    const imgs = sheets.urls.map(() => new Image()), tries = [0, 0, 0, 0], retry: number[] = []; let raf = 0, last = 0, turn = 0, rhythm = 0, drawn = -1, here = 0; setSeen(false);
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick); const dt = Math.min(0.2, (now - last) / 1000); if (dt < 0.03) return; last = now;
       rhythm += ((state()?.cadence ?? 0) - rhythm) * Math.min(1, dt * 3); if (rhythm < 2) rhythm = 0;
       turn = (turn + turnsPerSecond(kind, rhythm) * dt) % 1; const f = Math.floor(turn * SHEET.frames) % SHEET.frames; if (f === drawn) return; drawn = f;
-      const { columns, width, height } = SHEET; person.current?.getContext('2d')?.drawImage(img, (f % columns) * width, Math.floor(f / columns) * height, width, height, 0, 0, width, height);
+      const { columns, each } = SHEET, k = f % each; person.current?.getContext('2d')?.drawImage(imgs[Math.floor(f / each)], (k % columns) * width, Math.floor(k / columns) * height, width, height, 0, 0, width, height);
     };
-    img.onload = () => { setSeen(true); raf = requestAnimationFrame(tick); };
-    img.onerror = () => { if (++tries < 4) retry = window.setTimeout(() => { img.src = `${sheet}?${tries}`; }, 2000 * tries); };
-    img.src = sheet; return () => { cancelAnimationFrame(raf); clearTimeout(retry); img.onload = img.onerror = null; };
+    imgs.forEach((img, i) => {
+      const url = sheets.urls[i]; img.onload = () => { if (++here === imgs.length) { setSeen(true); raf = requestAnimationFrame(tick); } };
+      img.onerror = () => { if (++tries[i] < 4) retry.push(window.setTimeout(() => { img.src = `${url}?${tries[i]}`; }, 2000 * tries[i])); }; img.src = url;
+    });
+    return () => { cancelAnimationFrame(raf); retry.forEach(clearTimeout); for (const img of imgs) img.onload = img.onerror = null; };
   }, [sheet]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
     {url && !bad.includes(url) && <video key={url} ref={road} className="film-road" src={url} loop muted playsInline preload="auto" disablePictureInPicture onError={(e) => giveUp(`errore ${e.currentTarget.error?.code ?? 0} ${(e.currentTarget.error?.message ?? '').slice(0, 60)}`.trim())} />}
-    <canvas key={sheet} ref={person} className={boxed || kind === 'rower' || scene === 'studio' ? 'film-road' : 'film-coach'} width={SHEET.width} height={SHEET.height} hidden={!seen} />
+    <canvas key={sheet} ref={person} className={boxed || kind === 'rower' || scene === 'studio' ? 'film-road' : 'film-coach'} width={width} height={height} hidden={!seen} />
   </>;
 }

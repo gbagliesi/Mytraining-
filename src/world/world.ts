@@ -12,10 +12,10 @@ import { Human } from './human';
 import { indoorRig, outdoorRig, type Rig } from './machines';
 import { clamp, mix, smooth } from './noise';
 import { heightAt, Route } from './route';
-import { OUTDOOR, type OutdoorDef, type SceneId } from './scenes';
+import { isLive, OUTDOOR, type OutdoorDef, type SceneId } from './scenes';
 import { Studio } from './studio';
 import { buildRoad, buildRoadside, buildTerrain, farIslands } from './terrain';
-import { Vegetation } from './vegetation';
+import { film, Vegetation } from './vegetation';
 import type { View } from './views';
 
 export interface WorldSetup { scene: SceneId; kind: MachineKind; avatar: Profile['avatar']; coach: Profile['coach'] }
@@ -28,7 +28,8 @@ const TIERS: Record<Tier, { ratio: number; samples: number; shadow: number; deta
   // About 540 lines, one shadow map of modest size, drawn straight to the screen (there multisampling is almost free on such chips): what a streaming stick can fill.
   tv: { ratio: 1, samples: 4, shadow: 512, detail: 0.25, bloom: false },
 };
-const SPAN = 30;
+/** Half the width of the ground that receives shadows, in metres. */
+const span = () => (film.on ? 110 : 30);
 /** Beyond this many pixels nobody sees the difference, and a large iPad would run out of memory. */
 const MAX_PIXELS = 3.5e6;
 
@@ -76,7 +77,7 @@ export class World {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.14, 0.5, 1.4); this.bloom.enabled = q.bloom;
     this.composer.addPass(new RenderPass(this.scene, this.camera)); this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     const s = this.sun; s.castShadow = true; s.shadow.mapSize.setScalar(q.shadow); s.shadow.bias = -0.0004; s.shadow.normalBias = 0.035;
-    Object.assign(s.shadow.camera, { left: -SPAN, right: SPAN, top: SPAN, bottom: -SPAN, near: 1, far: 260 });
+    Object.assign(s.shadow.camera, { left: -span(), right: span(), top: span(), bottom: -span(), near: 1, far: film.on ? 600 : 260 });
     this.controls(); this.resize();
     const ro = new ResizeObserver(() => this.resize()); ro.observe(canvas); this.cleanup.push(() => ro.disconnect());
   }
@@ -84,9 +85,9 @@ export class World {
   /** Builds a scene. A newer call wins over one still loading. */
   async load(o: WorldSetup, progress: (k: number) => void = () => {}) {
     const ticket = ++this.ticket, tex = await loadTextures(Math.min(8, this.renderer.capabilities.getMaxAnisotropy())); progress(0.35);
-    const [me, coach] = await Promise.all([Human.load(o.avatar), Human.load(o.coach)]); progress(0.6);
+    const [me, coach] = await Promise.all([Human.load(o.avatar, !this.lite), Human.load(o.coach, !this.lite)]); progress(0.6);
     if (ticket !== this.ticket) return;
-    const def = o.scene === 'studio' ? undefined : OUTDOOR[o.scene], detail = TIERS[this.tier].detail;
+    const def = isLive(o.scene) ? OUTDOOR[o.scene] : undefined, detail = TIERS[this.tier].detail;
     const [veg, photo] = def ? await Promise.all([Vegetation.build(def, tex, detail), loadSky(def.id)]) : []; progress(0.85);
     if (ticket !== this.ticket) { veg?.dispose(); return; }
     this.clear();
@@ -190,7 +191,7 @@ export class World {
       else a.human.gait(dt, this.speed, this.cadence || this.speed * 14);
     }
     this.aimCamera(dt);
-    const p = me.root.position, dir = this.studio ? new THREE.Vector3(-0.45, 1, 0.62).normalize() : air.uSunDir.value, texel = (SPAN * 2) / this.sun.shadow.mapSize.x, c = this.studio ? new THREE.Vector3(0, 0, 1.6) : p.clone().lerp(this.camera.position, 0.2);
+    const p = me.root.position, dir = this.studio ? new THREE.Vector3(-0.45, 1, 0.62).normalize() : air.uSunDir.value, texel = (span() * 2) / this.sun.shadow.mapSize.x, c = this.studio ? new THREE.Vector3(0, 0, 1.6) : p.clone().lerp(this.camera.position, 0.2);
     c.set(Math.round(c.x / texel) * texel, Math.round(c.y / texel) * texel, Math.round(c.z / texel) * texel); this.sun.target.position.copy(c); this.sun.position.copy(c).addScaledVector(dir, 120); this.sun.target.updateMatrixWorld();
   }
 

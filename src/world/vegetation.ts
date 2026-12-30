@@ -8,9 +8,12 @@ import type { OutdoorDef, Species } from './scenes';
 
 const SPECIES = Object.keys(atlas) as Species[];
 const NEAR = 56, NEAR_BUSH = 26, MAX_NEAR = 44, CHUNK = 14, REACH = 5;
+/** Switched on by tools/assets/filma.mjs before the scene is built: full models, grass and shadows reach so far that nothing is seen coming in. Far too heavy to play live. */
+export const film = { on: false };
+const DITHER = 'float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));';
 
 const LEAF: Partial<Record<Species, [number, number, number]>> = { cypress: [0.34, 0.4, 0.42], umbrella: [0.62, 0.68, 0.6], olive: [0.8, 0.82, 0.86], oak: [0.72, 0.74, 0.7], bush: [0.75, 0.78, 0.7] };
-const reach = (sp: number) => (SPECIES[sp] === 'bush' ? NEAR_BUSH : NEAR);
+const reach = (sp: number) => (film.on ? (SPECIES[sp] === 'bush' ? 150 : 230) : SPECIES[sp] === 'bush' ? NEAR_BUSH : NEAR);
 
 interface Tree { x: number; y: number; z: number; s: number; rot: number; sp: number }
 
@@ -35,8 +38,8 @@ export class Vegetation {
     await Promise.all([v.loadTrees(), v.loadGround()]);
     return v;
   }
-  private around: number;
-  private constructor(private def: OutdoorDef, private detail: number) { this.around = detail < 0.3 ? Math.ceil(REACH * 0.6) : REACH; this.chunkCount = Math.round((def.radius(0) * Math.PI * 2) / CHUNK); }
+  private around: number; private most = film.on ? 700 : MAX_NEAR;
+  private constructor(private def: OutdoorDef, private detail: number) { this.around = film.on ? 15 : detail < 0.3 ? Math.ceil(REACH * 0.6) : REACH; this.chunkCount = Math.round((def.radius(0) * Math.PI * 2) / CHUNK); }
 
   private plant(detail: number) {
     const { def } = this, r = rng(77), T = def.trees, want = Math.round(T.count * mix(0.55, 1, detail)), v = new THREE.Vector3();
@@ -73,7 +76,7 @@ export class Vegetation {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vRnd; varying float vUp; varying float vFar;')
         .replace('#include <map_fragment>', `
           // Hand over to the full model with a dithered fade, so nothing pops.
-          float dith = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+          ${DITHER}
           if (dith > smoothstep(-13.0, -4.0, vFar)) discard;
           #include <map_fragment>
           diffuseColor.rgb *= mix(vec3(1.0, 1.12, 0.95), vec3(1.45, 1.4, 0.98), vRnd) * mix(0.7, 1.35, vUp);`)
@@ -86,7 +89,7 @@ export class Vegetation {
 
   private async loadTrees() {
     const { scene } = await loadModel('trees'); scene.updateMatrixWorld(true);
-    for (const sp of SPECIES) {
+    for (const [sp0, sp] of SPECIES.entries()) {
       const [branches, leaves] = (['branches', 'leaves'] as const).map((part) => {
         const src = scene.getObjectByName(`${sp}_${part}`) as THREE.Mesh, geo = floatGeometry(src);
         const m = (src.material as THREE.MeshStandardMaterial).clone();
@@ -102,8 +105,15 @@ export class Vegetation {
                   reflectedLight.directDiffuse += diffuseColor.rgb * (0.04 + 0.4 * back) * vec3(1.05, 1.0, 0.6); }`);
           };
         }
-        breathe(m);
-        const mesh = new THREE.InstancedMesh(geo, m, MAX_NEAR); mesh.count = 0; mesh.castShadow = part === 'branches' || this.detail > 0.3; mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); return mesh;
+        // The other half of the hand-over: the model fills exactly the points that its picture gives up.
+        const leafy = m.onBeforeCompile, tag = `${part}-${SPECIES[sp0] === 'bush'}`, edge = reach(sp0);
+        m.onBeforeCompile = (s, r) => {
+          leafy.call(m, s, r);
+          s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vFar = distance(instanceMatrix[3].xz, cameraPosition.xz) - ${edge.toFixed(1)};`);
+          s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFar;').replace('#include <map_fragment>', `${DITHER}\n if (dith <= smoothstep(-13.0, -4.0, vFar)) discard;\n#include <map_fragment>`);
+        };
+        breathe(m); m.customProgramCacheKey = () => `albero-${tag}`;
+        const mesh = new THREE.InstancedMesh(geo, m, this.most); mesh.count = 0; mesh.castShadow = part === 'branches' || this.detail > 0.3; mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); return mesh;
       });
       this.near.push({ branches, leaves });
     }
@@ -161,6 +171,7 @@ export class Vegetation {
 
   /** Call every frame with the camera position; work happens only when it has moved enough. `budget` limits new chunks per call. */
   update(cam: THREE.Vector3, budget = 1) {
+    if (film.on) budget = 99;
     const at = Math.floor(((Math.atan2(cam.z, cam.x) + Math.PI * 2) % (Math.PI * 2)) / ((Math.PI * 2) / this.chunkCount)), wanted = new Set<number>();
     for (let i = 0; i <= this.around; i++) for (const s of [1, -1]) wanted.add((at + i * s + this.chunkCount) % this.chunkCount);
     for (const [k, set] of this.chunks) if (!wanted.has(k)) { set.forEach((m) => m.removeFromParent()); this.chunks.delete(k); this.pool.push(set); }
@@ -168,7 +179,7 @@ export class Vegetation {
 
     if (cam.distanceToSquared(this.seen) < 9) return;
     this.seen.copy(cam);
-    const o = new THREE.Object3D(), counts = SPECIES.map(() => 0), limit = Math.round(mix(3, MAX_NEAR, this.detail ** 1.5));
+    const o = new THREE.Object3D(), counts = SPECIES.map(() => 0), limit = film.on ? this.most : Math.round(mix(3, MAX_NEAR, this.detail ** 1.5));
     const close = this.trees.map((t, k) => [(t.x - cam.x) ** 2 + (t.z - cam.z) ** 2, t, k] as const).filter(([d, t]) => d < reach(t.sp) ** 2).sort((a, b) => a[0] - b[0]);
     // A tree that gets no full model keeps its picture, however close it is.
     for (const [, t, k] of close) {

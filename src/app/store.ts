@@ -9,6 +9,7 @@ import { checkDescriptor, type MachineDescriptor } from '../plugins/descriptor';
 import { native, nativeInfo, nativeReady, nativeTransport } from '../ble/native';
 import { openChooser } from '../ui/Chooser';
 import { DeviceHub, type HubState, type Saved } from '../plugins/hub';
+import { PLACES } from '../world/filmati';
 import type { SceneId } from '../world/scenes';
 import type { View } from '../world/views';
 import type { Setup } from './engine';
@@ -41,7 +42,7 @@ const FIRST: Choice = { kind: 'bike', workoutId: 'primo-passo', scene: 'costa', 
 export const useApp = create<State>((set, get) => ({
   page: 'allenati', go: (page) => set({ page }),
   profile: readProfile(), setProfile: (p) => { const profile = { ...get().profile, ...p }; save('profile', profile); set({ profile }); },
-  choice: ((c) => ({ ...c, kind: MACHINE_KINDS.includes(c.kind) ? c.kind : 'bike', scene: ['costa', 'alpi', 'studio'].includes(c.scene) ? c.scene : 'costa', minutes: Number.isFinite(c.minutes) ? Math.max(5, Math.min(90, c.minutes)) : 20 }))({ ...FIRST, ...load<Partial<Choice>>('choice', {}) }),
+  choice: ((c) => ({ ...c, kind: MACHINE_KINDS.includes(c.kind) ? c.kind : 'bike', scene: PLACES.some((p) => p.id === c.scene) ? c.scene : 'costa', minutes: Number.isFinite(c.minutes) ? Math.max(5, Math.min(90, c.minutes)) : 20 }))({ ...FIRST, ...load<Partial<Choice>>('choice', {}) }),
   choose: (c) => { const choice = { ...get().choice, ...c }; save('choice', choice); set({ choice }); },
   packs: valid(load('packs', []), (p) => checkPack(stripped(p as LevelPack))), plugins: valid(load('plugins', []), checkDescriptor),
   install: (raw) => {

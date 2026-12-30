@@ -4,6 +4,7 @@ import type { Gesture } from '../coach/coach';
 import { breatheAll } from './atmosphere';
 import { loadModel } from './assets';
 import { clamp, mix, smooth } from './noise';
+import { lifelike } from './skin';
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
 type Vec = THREE.Vector3;
@@ -40,9 +41,10 @@ export class Human {
   private posed = false;
   talking = false;
 
-  static async load(name: string) { const { scene, animations } = await loadModel(name); return new Human(SkeletonUtils.clone(scene) as THREE.Group, animations); }
+  private skins(model: THREE.Object3D) { const out: THREE.MeshStandardMaterial[] = []; model.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (m) out.push(m); }); return out; }
+  static async load(name: string, detailed = false) { const { scene, animations } = await loadModel(name); return new Human(SkeletonUtils.clone(scene) as THREE.Group, animations, detailed); }
 
-  private constructor(readonly model: THREE.Group, clips: THREE.AnimationClip[]) {
+  private constructor(readonly model: THREE.Group, clips: THREE.AnimationClip[], detailed: boolean) {
     this.root.add(model); model.updateMatrixWorld(true);
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
@@ -54,6 +56,7 @@ export class Human {
       if (m.morphTargetDictionary) this.faces.push({ mesh: m, idx: m.morphTargetDictionary });
     });
     breatheAll(model);
+    if (detailed) { const all = [...new Set(this.skins(model))], skin = all.find((m) => m.name === 'Skin'); if (skin) { let metres = 1; model.traverse((o) => { const g = (o as THREE.Mesh).geometry; if ((o as THREE.Mesh).material === skin) { g.computeBoundingBox(); metres = 1.75 / (g.boundingBox!.max.y - g.boundingBox!.min.y); } }); for (const m of all) lifelike(m, metres); } }
     const find = (n: string) => { const o = model.getObjectByName(n); if (!o) throw new Error(`Manca l'osso ${n}`); return o as THREE.Bone; };
     for (const n of CHAIN) {
       const bone = find(n), p = bone.parent!, parent = (CHAIN as readonly string[]).includes(p.name) ? (p.name as BoneName) : undefined;
@@ -79,16 +82,18 @@ export class Human {
 
   wearHelmet(color: number) {
     if (this.helmet) return;
-    const g = new THREE.Group(), shell = new THREE.SphereGeometry(1, 40, 28, 0, Math.PI * 2, 0, Math.PI * 0.56), p = shell.getAttribute('position');
-    for (let i = 0; i < p.count; i++) { // long tail, vent ridges
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), rib = 1 + 0.045 * Math.cos(x * 15) * smooth(0.15, 0.6, y);
-      p.setXYZ(i, x * 0.101 * rib, y * 0.108 * rib - (z > 0.4 ? 0.012 * (z - 0.4) : 0), z * (z < 0 ? 0.148 : 0.128) * rib);
+    const g = new THREE.Group(), shell = new THREE.SphereGeometry(1, 120, 72, 0, Math.PI * 2, 0, Math.PI * 0.55), p = shell.getAttribute('position'), tint = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { // a road helmet: long tail, channels from front to back cut through by a few bridges
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), lane = x / (0.27 * (1 - 0.22 * Math.abs(z))), off = Math.abs(lane - Math.round(lane)), bridge = Math.max(smooth(0.09, 0.03, Math.abs(z - 0.34)), smooth(0.09, 0.03, Math.abs(z + 0.38)));
+      const slot = smooth(0.33, 0.2, off) * smooth(0.22, 0.42, y) * smooth(2.7, 2.3, Math.abs(lane)) * smooth(0.93, 0.84, Math.abs(z)) * (1 - bridge), rib = 1 + 0.03 * Math.cos(lane * Math.PI * 2 + Math.PI) * smooth(0.1, 0.5, y) - slot * 0.17;
+      p.setXYZ(i, x * 0.099 * rib, y * 0.104 * rib - (z > 0.4 ? 0.02 * (z - 0.4) : 0) - (z < -0.5 ? 0.03 * (-z - 0.5) : 0), z * (z < 0 ? 0.152 : 0.126) * rib);
+      const k = 1 - 0.97 * smooth(0.25, 0.7, slot); tint.set([k, k, k], i * 3);
     }
-    shell.computeVertexNormals();
-    const m = new THREE.Mesh(shell, new THREE.MeshPhysicalMaterial({ color, roughness: 0.32, clearcoat: 0.8, clearcoatRoughness: 0.2, side: THREE.DoubleSide })); m.castShadow = true; g.add(m);
-    const vent = new THREE.MeshStandardMaterial({ color: 0x101214, roughness: 0.9 });
-    for (const [x, z, l] of [[0, 0.035, 0.07], [0.036, 0.02, 0.08], [-0.036, 0.02, 0.08], [0.066, -0.005, 0.07], [-0.066, -0.005, 0.07], [0.02, -0.085, 0.045], [-0.02, -0.085, 0.045]]) {
-      const v = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), vent), y = 0.108 * Math.sqrt(Math.max(0, 1 - (x / 0.101) ** 2 - (z / 0.14) ** 2)); v.scale.set(0.0095, 0.012, l * 0.5); v.position.set(x, y - 0.002, z); v.rotation.x = z * 7; g.add(v);
+    shell.computeVertexNormals(); shell.setAttribute('color', new THREE.BufferAttribute(tint, 3));
+    const m = new THREE.Mesh(shell, new THREE.MeshPhysicalMaterial({ color, vertexColors: true, roughness: 0.34, clearcoat: 0.7, clearcoatRoughness: 0.15, side: THREE.DoubleSide })); m.castShadow = true; g.add(m);
+    const strap = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
+    for (const k of [-1, 1]) for (const z of [0.05, -0.045]) {
+      const c = new THREE.CatmullRomCurve3([new V(k * 0.088, -0.012, z), new V(k * 0.083, -0.07, 0.008 + z * 0.45), new V(k * 0.068, -0.125, 0.022), new V(k * 0.03, -0.163, 0.045), new V(0, -0.169, 0.052)]), t = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.0035, 6), strap); g.add(t);
     }
     const head = this.b.Head, eye = this.model.getObjectByName('LeftEye')!.getWorldPosition(new V()), box = new V(0, eye.y + 0.038, eye.z - 0.076);
     g.scale.setScalar(this.dims.height > 1.72 ? 1.04 : 1);
