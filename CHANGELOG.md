@@ -1,5 +1,9 @@
 # Novità
 
+## 0.2.6 (30 dicembre 2026)
+
+- Scena filmata: anche la montagna è un video, e i filmati durano un minuto (circa 230 metri) prima di ripetersi.
+
 ## 0.2.5 (30 dicembre 2026)
 
 - Scena filmata: la strada della costa è un video che scorre alla tua velocità e si ferma con te. Per ora dura 31 secondi e poi si ripete; la montagna resta un'immagine ferma.
