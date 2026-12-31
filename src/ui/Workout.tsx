@@ -56,12 +56,12 @@ export function Workout({ setup }: { setup: Setup }) {
   const mode = sceneMode(profile.quality, choice.scene), views = mode === '3d' ? VIEWS : VIEWS.filter((v) => FILM_VIEWS.includes(v.id)), turnable = !film && (mode === '3d' || (mode === 'filmata' && setup.kind !== 'rower' && !!roadFilm(choice.scene)));
   const shown = views.some((v) => v.id === choice.view) ? choice.view : 'inseguimento', next = views[(views.findIndex((v) => v.id === shown) + 1) % views.length];
   const levels = hub.link?.levels, canResist = setup.source === 'macchina' && ble.machine === 'on' && !!hub.link?.capabilities.resistance;
-  const trim = <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? (levels ? 'Livello' : 'Resistenza') : 'Intensità'}</span>
+  const trim = (!free || canResist) && <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? (levels ? 'Livello' : 'Resistenza') : 'Intensità'}</span>
     <button type="button" aria-label={free ? 'Meno resistenza' : 'Meno intenso'} onClick={() => engine.adjust(-1)} disabled={free ? h.resist === 0 : h.trim <= -6}><Icon n="minus" size={22} /></button>
     <output>{free ? (L.resistance !== undefined ? num(L.resistance) : h.resist !== undefined ? `${Math.round(h.resist * 100)}%` : '–') : `${100 + h.trim * 5}%`}</output>
     <button type="button" aria-label={free ? 'Più resistenza' : 'Più intenso'} onClick={() => engine.adjust(1)} disabled={free ? h.resist === 1 : h.trim >= 6}><Icon n="plus" size={22} /></button></div>;
   return (
-    <main className={`ride ${film ? 'ride-film' : ''}`}>
+    <main className={`ride ${film ? 'ride-film' : 'ride-over'}`}>
       {film && <div className="film"><div ref={host} />{trouble && <p role="alert"><b>Il video non parte</b>{trouble} L'allenamento continua lo stesso.</p>}{tap && !trouble && <p><b>Il dispositivo ha fermato il video</b><button type="button" onClick={() => { tap(); setTap(undefined); }}>Avvia il video</button></p>}</div>}
       <div className="hud">
         <header className="now">
@@ -76,11 +76,11 @@ export function Workout({ setup }: { setup: Setup }) {
         {tour && <TourMap tour={tour} metres={reached} />}
         <section className="panel">
           <div className="vitals">
-            {!manual && (k === 'treadmill' ? <Pace name="Velocità" value={L.speedKmh ?? 0} unit="km/h" digits={1} goal={free ? undefined : T.speedKmh} moving={moving} /> : <Pace name={`${COUNT_LABEL[k]} al minuto`} value={L.cadence ?? 0} goal={free ? undefined : T.cadence} moving={moving} />)}
+            <div className="paces">{!manual && (k === 'treadmill' ? <Pace name="Velocità" value={L.speedKmh ?? 0} unit="km/h" digits={1} goal={free ? undefined : T.speedKmh} moving={moving} /> : <Pace name={`${COUNT_LABEL[k]} al minuto`} value={L.cadence ?? 0} goal={free ? undefined : T.cadence} moving={moving} />)}
             {watts && <Pace name="Potenza" value={L.power!} unit="W" goal={free ? undefined : T.power} moving={moving} />}
-            {aim && <div className="vital"><span className="vital-name">Obiettivo</span><div className="vital-now"><strong>{aim.v}<small>{aim.u}</small></strong></div></div>}
+            {aim && <div className="vital"><span className="vital-name">Obiettivo</span><div className="vital-now"><strong>{aim.v}<small>{aim.u}</small></strong></div></div>}</div>
             <Heart bpm={L.heartRate} zone={h.zone} profile={profile} />
-            {(!free || canResist) && trim}
+            {film && trim}
           </div>
           <div className="metrics">
             {!manual && k !== 'treadmill' && <Metric n="Velocità" v={num(L.speedKmh ?? 0, 1)} u="km/h" />}
@@ -93,7 +93,7 @@ export function Workout({ setup }: { setup: Setup }) {
           </div>
           {hint && <p className="hint">{hint}</p>}
           {setup.source === 'prova' && <label className="drive">Quanto spingi (simulato)<input type="range" min="0.4" max="1.4" step="0.05" value={h.drive} onChange={(e) => engine.setDrive(Number(e.target.value))} /></label>}
-          <div className="course"><Strip w={setup.workout} at={h.t} tone="chalk" />{!free && <span>{clock(h.t)} di {clock(h.total)}</span>}</div>
+          <div className="course"><Strip w={setup.workout} at={h.t} tone="chalk" />{!free && <span>{clock(h.t)} di {clock(h.total)}</span>}{!film && trim}</div>
         </section>
       </div>
       {film?.youtube ? null : film?.credit && <small className="credit">{film.credit}</small>}

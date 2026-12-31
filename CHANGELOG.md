@@ -1,5 +1,11 @@
 # Novità
 
+## 0.5.3 (31 dicembre 2026)
+
+- Allenamento: i numeri non stanno più in una fascia che copre la strada. Ritmo e battito sono in due riquadri trasparenti negli angoli in basso, il resto su una riga sottile; tu e l'istruttore restate in vista, in verticale e in orizzontale.
+- Le frasi dell'istruttore compaiono in alto, non più davanti a voi.
+- Da fermo non compare più la spunta verde accanto all'obiettivo.
+
 ## 0.5.2 (31 dicembre 2026)
 
 - Strade filmate: ombra e luce su di te e sull'istruttore seguono meglio il sole della scena, con quattro direzioni invece di due.

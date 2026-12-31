@@ -18,7 +18,7 @@ export function Pace({ name, value, unit, goal, digits = 0, moving }: { name: st
     <div className="vital" data-way={goal && moving ? way : undefined}>
       <span className="vital-name">{name}</span>
       <div className="vital-now"><strong>{num(value, digits)}{unit && <small>{unit}</small>}</strong>
-        {goal !== undefined && <div className="aim"><i aria-hidden="true">{moving && way ? <svg viewBox="0 0 24 24"><path d={way < 0 ? 'M12 3 21 13h-5.500v8h-7v-8H3Z' : 'M12 21 3 11h5.500V3h7v8H21Z'} /></svg> : <svg viewBox="0 0 24 24"><path d="M9.500 18.500 3 12l2.400-2.400 4.100 4.100 9.100-9.100L21 7Z" /></svg>}</i><b><small>obiettivo</small>{num(goal, digits)}</b></div>}</div>
+        {goal !== undefined && <div className="aim"><i aria-hidden="true" hidden={!moving}>{way ? <svg viewBox="0 0 24 24"><path d={way < 0 ? 'M12 3 21 13h-5.500v8h-7v-8H3Z' : 'M12 21 3 11h5.500V3h7v8H21Z'} /></svg> : <svg viewBox="0 0 24 24"><path d="M9.500 18.500 3 12l2.400-2.400 4.100 4.100 9.100-9.100L21 7Z" /></svg>}</i><b><small>obiettivo</small>{num(goal, digits)}</b></div>}</div>
       {goal !== undefined && <><div className="scale" aria-hidden="true"><em /><u style={{ left: `${at * 100}%` }} /></div><p>{moving ? WORD[way] : 'Parti quando vuoi'}</p></>}
     </div>
   );
