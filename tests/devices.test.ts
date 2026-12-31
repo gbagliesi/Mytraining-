@@ -97,6 +97,18 @@ describe('collegamento con le macchine', () => {
     const e = engineOn(h.hub, 'treadmill', climb); await ride(e, 20, m.move); expect(m.sent.filter((x) => x[0] === 3)).toEqual([[3, 50, 0]]);
     h.drop(); await ride(e, 20, m.move); expect(m.sent.filter((x) => x[0] === 3)).toEqual([[3, 50, 0], [3, 50, 0]]);
   });
+  it('una macchina che non risponde non blocca il resto, e la diagnosi racconta le cadute', async () => {
+    const m = standardMachine(0x2ad2, 0, {}); let dead = true; const h = hubWith(m.gatt, () => (dead ? new Promise(() => {}) : Promise.resolve(m.gatt))), p = h.hub.connectMachine('bike'); await later(21_000); await p; expect(h.hub.state.machine).toBe('off');
+    dead = false; const q = h.hub.connectMachine('bike'); await later(500); await q; expect(h.hub.state.machine).toBe('on'); h.drop(); await later(500); expect(h.hub.state.machine).toBe('on'); expect(h.hub.report).toMatch(/non risponde[^]*collegato con[^]*caduto/);
+  });
+  it('una cyclette che tace dopo ogni comando viene solo letta', async () => {
+    const m = standardMachine(0x2ad2, 2, slopes), h = hubWith(m.gatt), p = h.hub.connectMachine('bike'); await later(500); await p;
+    for (let i = 0; i < 2; i++) { void h.hub.link!.apply({ incline: i + 1 }).catch(() => {}); await later(300); h.drop(); await later(1000); }
+    const n = m.sent.length; await h.hub.link!.apply({ incline: 4 }); expect(h.hub.state.machine).toBe('on'); expect(m.sent.length).toBe(n);
+  });
+  it('un livello impossibile non viene mostrato', async () => {
+    const m = standardMachine(0x2ad2, 0, {}), { hub } = hubWith(m.gatt), p = hub.connectMachine('bike'); await later(500); await p; m.say(0x24, 0, 0x90, 6, 130, 0, 0x66, 1); expect(hub.sample()).toMatchObject({ speedKmh: 16.8, cadence: 65 }); expect(hub.sample()!.resistance).toBeUndefined();
+  });
   it('un tapis roulant non si inclina dopo la pausa', async () => {
     const m = standardMachine(0x2acd, 2, slopes, undefined, 400), { hub } = hubWith(m.gatt); const p = hub.connectMachine('treadmill'); await later(500); await p;
     void hub.link!.apply({ incline: 8 }).catch(() => {}); await later(100); void hub.link!.release(); await later(5000);
@@ -131,6 +143,14 @@ describe('dispositivi ricordati', () => {
     const w = pulse(), hub = w.open(); await hub.connectHeart(); hub.disconnectHeart(true); void hub.awake('bike'); await later(1000); expect(hub.state).toMatchObject({ heart: 'off', known: { heart: 'Pixel Watch' } });
     void hub.again('heart'); await later(1000); expect(hub.state.heart).toBe('waiting'); await later(301_000); expect(hub.state.heart).toBe('off');
     void hub.again('heart'); await later(10); expect(hub.state.heart).toBe('waiting'); hub.disconnectHeart(); w.hear(); await later(10); expect(hub.state.heart).toBe('off'); expect(w.joined).toBe(1);
+  });
+  it('un orologio che rifiuta la prima volta, perché si sta abbinando, si collega lo stesso', async () => {
+    let n = 0; const m = hubWith({ name: 'Pixel Watch', has: async () => true, read: async () => bytes(), write: async () => {}, subscribe: async () => { if (n++ < 1) throw new Error('GATT'); } }), p = m.hub.connectHeart();
+    await later(5000); await p; expect(m.hub.state.heart).toBe('on'); expect(m.log).toEqual(['connect']);
+  });
+  it('un orologio collegato ma muto viene richiamato, senza insistere per sempre', async () => {
+    let n = 0; const m = hubWith({ name: 'Pixel Watch', has: async () => true, read: async () => bytes(), write: async () => {}, subscribe: async (_, __, f) => { if (++n === 2) f(bytes(0, 77)); } }), p = m.hub.connectHeart();
+    await later(10); await p; await later(27_000); expect(n).toBe(2); expect(m.hub.heartRate()).toBe(77); await later(300_000); expect(n).toBe(5); expect(m.hub.state.heart).toBe('on'); expect(m.hub.report).toContain('senza battito');
   });
   it('dove il browser dimentica, il pulsante Ricollega vale finché l\'app resta aperta', async () => {
     const w = pulse({ hears: false, keeps: false }), hub = w.open(); await hub.connectHeart(); hub.disconnectHeart(true); expect(hub.state.known?.heart).toBe('Pixel Watch');

@@ -28,6 +28,8 @@ class FtmsLink implements MachineLink {
   private line: Promise<unknown> = Promise.resolve(); private era = 0;
   /** Level asked for last. Many bikes never report theirs, or always report zero. */
   private level?: number;
+  commandAt?: number; private refused = 0;
+  readOnly() { this.capabilities = { ...NO_CONTROL }; }
   constructor(private g: Gatt, readonly kind: MachineKind, private emit: (s: Sample) => void) {}
   get levels() { const r = this.ranges.resistance; return this.capabilities.resistance && r?.min === 1 && r.step === 1 ? r.max : undefined; }
   heard(s: Sample) { if (!s.resistance && this.level !== undefined) s.resistance = this.level; this.emit(s); }
@@ -56,6 +58,7 @@ class FtmsLink implements MachineLink {
       const timer = setTimeout(() => res(0), 1500);
       this.pending = { op: data[0], done: (c) => { clearTimeout(timer); res(c); } };
     });
+    this.commandAt = performance.now();
     try { await this.g.write(FTMS_SERVICE, FTMS_CONTROL, data); } catch { return false; }
     const code = await answer;
     if (code === 5) this.owned = false; // control not permitted: ask again next time
@@ -65,7 +68,10 @@ class FtmsLink implements MachineLink {
   private next<T>(f: () => Promise<T>): Promise<T> { const p = this.line.then(f, f); this.line = p.catch(() => undefined); return p; }
 
   /** Rejects when the machine refuses, so that the caller can try again later. */
-  apply(t: Targets) { const era = this.era; return this.next(() => this.drive(t, () => era === this.era)); }
+  apply(t: Targets) {
+    const era = this.era;
+    return this.next(() => this.drive(t, () => era === this.era)).then(() => { this.refused = 0; }, (e: Error) => { if (++this.refused >= 3) this.readOnly(); throw e; });
+  }
   private async drive(t: Targets, current: () => boolean) {
     const c = this.capabilities, key = JSON.stringify(t);
     if (!current() || key === this.sent || !Object.values(c).some(Boolean)) return;

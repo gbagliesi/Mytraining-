@@ -55,6 +55,8 @@ export function Workout({ setup }: { setup: Setup }) {
   // A filmed road has fewer points of view; the studio and the rower have only the instructor.
   const mode = sceneMode(profile.quality, choice.scene), views = mode === '3d' ? VIEWS : VIEWS.filter((v) => FILM_VIEWS.includes(v.id)), turnable = !film && (mode === '3d' || (mode === 'filmata' && setup.kind !== 'rower' && !!roadFilm(choice.scene)));
   const shown = views.some((v) => v.id === choice.view) ? choice.view : 'inseguimento', next = views[(views.findIndex((v) => v.id === shown) + 1) % views.length];
+  // With the rhythm right, watts change with the knob, not with the legs.
+  const pace = T.cadence && L.cadence ? L.cadence / T.cadence - 1 : 0, load = { '-1': pace < -0.09 ? 'Aumenta' : 'Più resistenza', 0: 'Va bene così', 1: pace > 0.09 ? 'Rallenta' : 'Meno resistenza' } as const;
   const levels = hub.link?.levels, canResist = setup.source === 'macchina' && ble.machine === 'on' && !!hub.link?.capabilities.resistance;
   const trim = (!free || canResist) && <div className="trim" role="group" aria-label={free ? 'Resistenza' : 'Intensità'}><span>{free ? (levels ? 'Livello' : 'Resistenza') : 'Intensità'}</span>
     <button type="button" aria-label={free ? 'Meno resistenza' : 'Meno intenso'} onClick={() => engine.adjust(-1)} disabled={free ? h.resist === 0 : h.trim <= -6}><Icon n="minus" size={22} /></button>
@@ -77,9 +79,9 @@ export function Workout({ setup }: { setup: Setup }) {
         <section className="panel">
           <div className="vitals">
             <div className="paces">{!manual && (k === 'treadmill' ? <Pace name="Velocità" value={L.speedKmh ?? 0} unit="km/h" digits={1} goal={free ? undefined : T.speedKmh} moving={moving} /> : <Pace name={`${COUNT_LABEL[k]} al minuto`} value={L.cadence ?? 0} goal={free ? undefined : T.cadence} moving={moving} />)}
-            {watts && <Pace name="Potenza" value={L.power!} unit="W" goal={free ? undefined : T.power} moving={moving} />}
+            {watts && <Pace name="Potenza" value={L.power!} unit="W" goal={free ? undefined : T.power} moving={moving} words={load} />}
             {aim && <div className="vital"><span className="vital-name">Obiettivo</span><div className="vital-now"><strong>{aim.v}<small>{aim.u}</small></strong></div></div>}</div>
-            <Heart bpm={L.heartRate} zone={h.zone} profile={profile} />
+            <Heart bpm={L.heartRate} zone={h.zone} profile={profile} state={ble.heart} onLink={hub.available ? () => void (ble.known?.heart ? hub.again('heart') : hub.connectHeart()) : undefined} />
             {film && trim}
           </div>
           <div className="metrics">

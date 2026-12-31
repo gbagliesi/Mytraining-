@@ -1,5 +1,15 @@
 # Novità
 
+## 0.5.4 (31 dicembre 2026)
+
+- Obiettivi di potenza: se la macchina, con la resistenza al minimo e il ritmo giusto, segna più watt di quelli chiesti, l'istruttore chiede di alleggerire e poi alza tutti gli obiettivi quanto serve. Il minimo resta memorizzato per ogni macchina e si corregge da solo.
+- Accanto alla potenza c'è scritto cosa cambiare: la resistenza, se il ritmo è già giusto.
+- Bluetooth: attrezzo e orologio si collegano uno alla volta, un dispositivo che non risponde non blocca più gli altri e dopo una caduta il primo tentativo è quasi immediato. Se una macchina cade più volte subito dopo un comando, l'app smette di inviarne e legge soltanto.
+- Battito: l'app riprova mentre l'orologio si abbina e lo richiama se resta collegato senza trasmettere. Si può collegare anche durante l'allenamento, dal riquadro del battito. In Attrezzi ci sono i consigli se non si collega.
+- Copia diagnosi racconta anche le cadute del collegamento, comprese quelle dell'orologio.
+- Un livello di resistenza impossibile, come 358, non viene più mostrato.
+- Le frasi dell'istruttore non si perdono più ogni tanto.
+
 ## 0.5.3 (31 dicembre 2026)
 
 - Allenamento: i numeri non stanno più in una fascia che copre la strada. Ritmo e battito sono in due riquadri trasparenti negli angoli in basso, il resto su una riga sottile; tu e l'istruttore restate in vista, in verticale e in orizzontale.

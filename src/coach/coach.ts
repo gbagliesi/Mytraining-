@@ -15,8 +15,8 @@ const TECHNIQUE: Record<MachineKind, string[]> = {
 };
 const PRAISE = ['Così, perfetto.', 'Sei preciso, continua.', 'Bel ritmo, tienilo.', 'Esatto, proprio questo.'];
 
-const FIXED = {
-  hot: 'Il battito è molto alto. Rallenta e respira: contano le tue sensazioni, non il programma.', ten: 'Ultimi dieci secondi!', half: 'Sei a metà del blocco.', push: 'Ci manca poco: spingi un filo di più.', ease: 'Stai andando oltre. Risparmia per dopo.',
+export const FIXED = {
+  hot: 'Il battito è molto alto. Rallenta e respira: contano le tue sensazioni, non il programma.', ten: 'Ultimi dieci secondi!', half: 'Sei a metà del blocco.', push: 'Ci manca poco: spingi un filo di più.', ease: 'Stai andando oltre. Risparmia per dopo.', lighter: 'Il ritmo va bene. Se puoi, togli un po\' di resistenza.', adapted: 'Ho adeguato gli obiettivi alla tua macchina.',
   faster: 'Aumenta un po\' il ritmo.', slower: 'Rallenta un po\' il ritmo.', end: 'Finito! Ottimo lavoro.',
 };
 const hello = (coach: string, w: Workout) => (w.pack ? `Ciao, sono ${coach}. Andiamo!` : `Ciao, sono ${coach}. Oggi facciamo ${w.profile ? `il profilo numero ${['due', 'tre', 'quattro', 'cinque', 'sei'][Number(w.profile[1]) - 2]}` : w.title.toLowerCase()}. Andiamo!`);
@@ -64,7 +64,7 @@ export class Coach {
       this.off = 0;
       const c = s.cadence !== undefined && target.cadence ? s.cadence / target.cadence - 1 : 0;
       if (Math.abs(c) > 0.1) return this.say(t, c < 0 ? `Aumenta un po' il ritmo, cerca ${target.cadence} ${CADENCE_NAME[this.kind]} al minuto.` : `Rallenta i ${CADENCE_NAME[this.kind] === 'pedalate' ? 'pedali' : CADENCE_NAME[this.kind]}, bastano ${target.cadence} al minuto.`, 'talk', 25, c < 0 ? FIXED.faster : FIXED.slower);
-      return this.say(t, miss < 0 ? FIXED.push : FIXED.ease, 'talk', 25);
+      return this.say(t, miss < 0 ? FIXED.push : target.power && target.cadence ? FIXED.lighter : FIXED.ease, 'talk', 25);
     }
     if (this.on > 40) { this.on = 0; this.praise++; if (this.praise % 2) return this.say(t, PRAISE[(this.praise >> 1) % PRAISE.length], 'thumbs', 30); return this.say(t, TECHNIQUE[this.kind][this.tip++ % 3], 'talk', 30); }
     return undefined;

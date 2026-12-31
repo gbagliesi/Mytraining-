@@ -9,6 +9,10 @@ export interface MachineLink {
   capabilities: Capabilities;
   /** How many resistance levels the machine has, when they are counted from one. */
   levels?: number;
+  /** When the last command left (performance.now), on machines that take commands. */
+  commandAt?: number;
+  /** Stops sending commands and only reads: for machines that refuse them or fall silent after one. */
+  readOnly?(): void;
   /** Asks the machine for new targets. Only what it supports is sent. */
   apply(t: Targets): Promise<void>;
   /** Called when a workout begins or resumes, before the machine sends any movement. */

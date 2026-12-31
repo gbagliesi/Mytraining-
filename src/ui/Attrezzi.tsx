@@ -16,7 +16,7 @@ const forgets = !native && !apple && typeof navigator !== 'undefined' && !!navig
 export function Attrezzi() {
   const { hub: s, choice, choose, plugins, removePlugin, install, say } = useApp(), [bpm, setBpm] = useState<number>(), [read, setRead] = useState(''), [text, setText] = useState('');
   useEffect(() => { const t = setInterval(() => { setBpm(hub.heartRate()); const d = hub.sample(); setRead(d ? [d.speedKmh !== undefined && `${d.speedKmh.toFixed(1).replace('.', ',')} km/h`, d.cadence !== undefined && `${Math.round(d.cadence)} ${CADENCE_UNIT[choice.kind]}`, d.power !== undefined && `${Math.round(d.power)} W`].filter(Boolean).join(', ') : ''); }, 1000); return () => clearInterval(t); }, [choice.kind]);
-  const copy = async () => { const t = hub.diagnosis?.text ?? ''; try { await navigator.clipboard.writeText(t); say('Diagnosi copiata. Incollala nella chat.'); } catch { setText(t); } };
+  const copy = async () => { const t = hub.report; try { await navigator.clipboard.writeText(t); say('Diagnosi copiata. Incollala nella chat.'); } catch { setText(t); } };
   const busy = s.machine === 'connecting' || s.heart === 'connecting';
   return (
     <main className="page">
@@ -29,12 +29,13 @@ export function Attrezzi() {
             {s.machine === 'off' && s.known?.machine && <button type="button" className="main" disabled={!hub.available || busy} onClick={() => void hub.again('machine', choice.kind)}><Icon n="ble" size={20} />Ricollega {s.known.machine}</button>}
             <p>Accendi l'attrezzo e chiudi le altre app che lo usano. Non serve abbinarlo dalle impostazioni del dispositivo.</p>
             <div className="pair"><button type="button" className="main" disabled={!hub.available || busy} onClick={() => void hub.connectMachine(choice.kind)}><Icon n="ble" size={20} />Cerca l'attrezzo</button><button type="button" disabled={!hub.available || busy} onClick={() => void hub.connectMachine(choice.kind, true)}>Mostra tutti i dispositivi</button></div></>}
-          {hub.diagnosis && !isTv && <button type="button" className="gapped" onClick={() => void copy()}>Copia diagnosi</button>}
+          {hub.report && !isTv && <button type="button" className="gapped" onClick={() => void copy()}>Copia diagnosi</button>}
           {text && <textarea className="diagnosis" readOnly value={text} aria-label="Diagnosi da copiare" onFocus={(e) => e.target.select()} />}
         </section>
         <section className="device"><header><Icon n="watch" size={34} /><div><h2>{s.heartName ?? 'Pixel Watch o fascia'}</h2><p role="status" data-on={s.heart === 'on' || undefined}>{STATE[s.heart]}</p></div></header>
           {s.heart === 'on' ? <><p className="reading">{bpm ? `${bpm} bpm` : 'In attesa del battito.'}</p><button type="button" onClick={() => hub.disconnectHeart(true)}>Scollega</button></> : <>
             <ol><li>Sul Pixel Watch scorri verso il basso e apri le impostazioni rapide.</li><li>Tocca Fitness connesso, poi Connetti.</li><li>Torna qui, tocca Collega il battito e scegli l'orologio. Se l'orologio chiede conferma, accetta.</li></ol>
+            <details className="remember"><summary>Non si collega?</summary><ul><li>Se l'orologio è abbinato dalle impostazioni Bluetooth di questo dispositivo, rimuovilo da lì: altrimenti spesso non compare nell'elenco.</li><li>In Fitness connesso scollega gli altri dispositivi e app: ne accetta due al massimo.</li><li>Accetta la richiesta sia sull'orologio sia qui. Se chiede un codice, è quello sull'orologio.</li><li>Se vedi due Pixel Watch nell'elenco, prova l'altro. Se non basta, riavvia l'orologio.</li></ul></details>
             <p>L'orologio trasmette il battito. I passi vengono dalla macchina o da una stima.</p>
             <div className="pair">{s.heart === 'off' && s.known?.heart && <button type="button" className="main" disabled={!hub.available || busy} onClick={() => void hub.again('heart')}><Icon n="heart" size={20} />Ricollega {s.known.heart}</button>}
               <button type="button" className={s.heart === 'off' && s.known?.heart ? undefined : 'main'} disabled={!hub.available || busy} onClick={() => void hub.connectHeart()}><Icon n="heart" size={20} />Collega il battito</button></div></>}

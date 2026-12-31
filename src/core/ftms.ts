@@ -108,6 +108,8 @@ export function parseFtms(kind: MachineKind, dv: DataView): Sample {
 }
 
 function strip(s: Sample): Sample {
+  // Some bikes put a raw sensor reading (358) where the level should be: no machine has so many levels.
+  if (s.resistance !== undefined && (s.resistance > 100 || s.resistance < 0)) delete s.resistance;
   for (const k of Object.keys(s) as (keyof Sample)[]) if (s[k] === undefined) delete s[k];
   return s;
 }
