@@ -1,5 +1,9 @@
 # Novità
 
+## 0.5.2 (31 dicembre 2026)
+
+- Strade filmate: ombra e luce su di te e sull'istruttore seguono meglio il sole della scena, con quattro direzioni invece di due.
+
 ## 0.5.1 (31 dicembre 2026)
 
 - Sardegna: durante l'allenamento si vede la mappa del percorso, col punto raggiunto e le quote. Il filmato resta allineato ai metri percorsi.
