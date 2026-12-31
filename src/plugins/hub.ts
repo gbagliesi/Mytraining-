@@ -82,7 +82,7 @@ export class DeviceHub {
     const usable = this.plugins.filter((p) => p.kinds.includes(kind));
     let device: BleDevice;
     try { device = await this.ble.request(everything ? [] : usable.flatMap((p) => p.filters), [...usable.flatMap((p) => p.services), ...KNOWN_SERVICES.map(([u]) => u)]); }
-    catch (e) { this.set({ error: chooserError(e) }); return; }
+    catch (e) { this.jot(`Attrezzo: ${chosen(e)}`); this.set({ error: chooserError(e) }); return; }
     await this.takeMachine(device, kind);
   }
   private async takeMachine(device: BleDevice, kind: MachineKind, quiet = false): Promise<boolean> {
@@ -144,7 +144,7 @@ export class DeviceHub {
   /** Pixel Watch (heart-rate sharing on), chest straps and armbands all use the same service. */
   async connectHeart() {
     let device: BleDevice;
-    try { device = await this.ble.request([{ services: [HR.service] }, { namePrefix: 'Pixel Watch' }, { namePrefix: 'Google Pixel Watch' }], [HR.service]); } catch (e) { this.set({ error: chooserError(e) }); return; }
+    try { device = await this.ble.request([{ services: [HR.service] }, { namePrefix: 'Pixel Watch' }, { namePrefix: 'Google Pixel Watch' }], [HR.service]); } catch (e) { this.jot(`Battito: ${chosen(e)}`); this.set({ error: chooserError(e) }); return; }
     await this.takeHeart(device);
   }
   private async takeHeart(device: BleDevice, quiet = false): Promise<boolean> {
@@ -231,6 +231,7 @@ export class DeviceHub {
 }
 
 const why = (e: unknown) => (e instanceof Error ? `${e.name === 'Error' ? '' : `${e.name}: `}${e.message}` : String(e));
+const chosen = (e: unknown) => (e instanceof DOMException && e.name === 'NotFoundError' ? 'elenco chiuso senza scegliere' : why(e));
 function chooserError(e: unknown) {
   if (e instanceof DOMException && e.name === 'NotFoundError') return undefined; // the person closed the chooser
   if (e instanceof DOMException && e.name === 'SecurityError') return 'Questa pagina non può usare il Bluetooth. Apri l\'app dal suo indirizzo https.';

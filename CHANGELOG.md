@@ -1,5 +1,10 @@
 # Novità
 
+## 0.5.5 (31 dicembre 2026)
+
+- Gli obiettivi di potenza seguono la cyclette vera di casa, che calcola i watt in proporzione al ritmo.
+- Copia diagnosi segna anche quando l'elenco dei dispositivi viene chiuso senza scegliere.
+
 ## 0.5.4 (31 dicembre 2026)
 
 - Obiettivi di potenza: se la macchina, con la resistenza al minimo e il ritmo giusto, segna più watt di quelli chiesti, l'istruttore chiede di alleggerire e poi alza tutti gli obiettivi quanto serve. Il minimo resta memorizzato per ogni macchina e si corregge da solo.
