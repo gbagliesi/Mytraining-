@@ -58,6 +58,20 @@ class Ring(Road):
         for _ in range(30): # due piccole correzioni di rotta per tornare esattamente al punto di partenza
             g = gap(p); J = np.stack([(gap(p + e) - g) / 1e-4 for e in np.eye(2) * 1e-4], 1); p = p - np.linalg.solve(J, g)
         self.h = shape(p); self.x, self.y = (np.concatenate([[0], np.cumsum(mid(f(self.h)))]) * self.L / n for f in (np.sin, np.cos)); self.z = height(a)
+    @classmethod
+    def through(cls, points, ground, length, smoothing=45, level=90):
+        """Anello vero sul terreno: passa vicino ai punti dati, con curve e pendenze ammorbidite, allargato o stretto quel poco che serve per essere lungo `length` metri."""
+        p = np.array(points, float); c = p.mean(0); k = 1.0; n = int(length) * 2
+        def wrap(v, m): w = np.hanning(2 * m + 1); w /= w.sum(); return np.convolve(np.pad(v, m, mode='wrap'), w, 'valid')
+        def even(q, n): q = np.vstack([q, q[:1]]); d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))]); u = np.linspace(0, d[-1], n, endpoint=False); return np.stack([np.interp(u, d, q[:, i]) for i in (0, 1)], 1), d[-1]
+        for _ in range(12):
+            q, _d = even(c + (p - c) * k, n)
+            for _ in range(2): q = np.stack([wrap(q[:, i], smoothing * 2) for i in (0, 1)], 1)
+            for _ in range(3): q, L = even(q, n)
+            k *= length / L
+        o = cls.__new__(cls); o.L = float(length); o.t = np.linspace(0, o.L, n + 1); d = np.roll(q, -1, 0) - np.roll(q, 1, 0); h = np.unwrap(np.arctan2(d[:, 0], d[:, 1])); o.h = np.append(h, h[0] + 2 * math.pi * round((h[-1] - h[0]) / (2 * math.pi))); z = ground(q[:, 0], q[:, 1])
+        for _ in range(3): z = wrap(z, level * 2)
+        o.x, o.y, o.z = np.append(q[:, 0], q[0, 0]), np.append(q[:, 1], q[0, 1]), np.append(z, z[0]); return o
     def at(self, t, s=0.0):
         t = np.mod(t, self.L); f = lambda a: np.interp(t, self.t, a); h = f(self.h); return f(self.x) + np.cos(h) * s, f(self.y) - np.sin(h) * s, f(self.z), h
     def near(self, x, y):
