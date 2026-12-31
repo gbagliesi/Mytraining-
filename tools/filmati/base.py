@@ -50,6 +50,24 @@ class Road:
             side = (X - cx) * np.cos(h) - (Y - cy) * np.sin(h); T[a:a + 40000] = i + self.t[0]; S[a:a + 40000] = np.sign(side) * np.hypot(X - cx, Y - cy)
         return T, S
 
+class Ring(Road):
+    """Strada chiusa lunga `length` metri, percorsa in senso orario (l'interno è a destra). `bend(a)` e `height(a)` sono periodiche nell'angolo a = 0..2 pi del giro."""
+    def __init__(self, length, bend, height):
+        self.L = float(length); n = int(length) * 2; self.t = np.linspace(0, self.L, n + 1); a = self.t / self.L * 2 * math.pi; p = np.zeros(2); mid = lambda v: (v[1:] + v[:-1]) / 2; self.k = 2
+        shape = lambda p: a + bend(a) + p[0] * np.sin(a) + p[1] * (np.cos(a) - 1); gap = lambda p: np.array([mid(np.sin(shape(p))).sum(), mid(np.cos(shape(p))).sum()]) * self.L / n
+        for _ in range(30): # due piccole correzioni di rotta per tornare esattamente al punto di partenza
+            g = gap(p); J = np.stack([(gap(p + e) - g) / 1e-4 for e in np.eye(2) * 1e-4], 1); p = p - np.linalg.solve(J, g)
+        self.h = shape(p); self.x, self.y = (np.concatenate([[0], np.cumsum(mid(f(self.h)))]) * self.L / n for f in (np.sin, np.cos)); self.z = height(a)
+    def at(self, t, s=0.0):
+        t = np.mod(t, self.L); f = lambda a: np.interp(t, self.t, a); h = f(self.h); return f(self.x) + np.cos(h) * s, f(self.y) - np.sin(h) * s, f(self.z), h
+    def near(self, x, y):
+        x, y = np.ravel(x), np.ravel(y); T, S = np.empty(len(x)), np.empty(len(x)); px, py, pt = self.x[:-1:8], self.y[:-1:8], self.t[:-1:8]
+        for a in range(0, len(x), 40000):
+            X, Y = x[a:a + 40000], y[a:a + 40000]; t = pt[np.argmin((X[:, None] - px) ** 2 + (Y[:, None] - py) ** 2, 1)]
+            for _ in range(3): cx, cy, _z, h = self.at(t); t = np.mod(t + np.clip((X - cx) * np.sin(h) + (Y - cy) * np.cos(h), -3, 3), self.L)
+            cx, cy, _z, h = self.at(t); T[a:a + 40000] = t; S[a:a + 40000] = np.sign((X - cx) * np.cos(h) - (Y - cy) * np.sin(h)) * np.hypot(X - cx, Y - cy)
+        return T, S
+
 class Relief:
     """Quote reali scaricate da quote.py. `turn`: azimut bussola (gradi) verso cui guarda l'asse y della scena."""
     def __init__(self, path, turn=0.0, origin=(0, 0)): d = np.load(path); self.h, self.x, self.y = d['h'], d['x'], d['y']; self.a = math.radians(turn); self.o = origin
@@ -156,18 +174,18 @@ def models(ris, asset, names, hue=None):
                     outs = [l.to_socket for l in x.outputs['Color'].links]; h = t.nodes.new('ShaderNodeHueSaturation'); h.inputs['Hue'].default_value, h.inputs['Saturation'].default_value, h.inputs['Value'].default_value = hue
                     t.links.new(x.outputs['Color'], h.inputs['Color']); [t.links.new(h.outputs[0], o) for o in outs]
     return _loaded[asset, hue]
-def scatter(name, objects, x, y, z, scale, rot=None, tilt=None, pick=None, seed=1):
+def scatter(name, objects, x, y, z, scale, rot=None, tilt=None, pick=None, seed=1, keep=None):
     """Copie leggere (istanze) di alcuni oggetti in tanti punti."""
-    r = np.random.default_rng(seed); n = len(x)
-    if not n: return
+    r = np.random.default_rng(seed); n = len(x); keep = np.ones(n, bool) if keep is None else keep # `keep`: il caso si estrae per tutti, così ogni pezzo di strada ha sempre le stesse piante
+    if not keep.any(): return
     col = bpy.data.collections.new(name + ' modelli')
     for i, o in enumerate(objects):
         c = o.copy(); c.name = f'{name}-{i:02d}'; c.location = (0, 0, 0); c.hide_render = False; col.objects.link(c)
-    me = bpy.data.meshes.new(name); me.vertices.add(n); me.vertices.foreach_set('co', np.stack([x, y, z], -1).astype(np.float32).ravel())
+    me = bpy.data.meshes.new(name); me.vertices.add(int(keep.sum())); me.vertices.foreach_set('co', np.stack([x, y, z], -1)[keep].astype(np.float32).ravel())
     e = np.zeros((n, 3), np.float32); e[:, 2] = r.random(n) * 6.283 if rot is None else rot
     if tilt: e[:, :2] = r.normal(0, tilt, (n, 2))
-    me.attributes.new('giro', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', e.ravel()); me.attributes.new('misura', 'FLOAT', 'POINT').data.foreach_set('value', np.broadcast_to(scale, n).astype(np.float32))
-    me.attributes.new('scelta', 'INT', 'POINT').data.foreach_set('value', (r.integers(0, len(objects), n) if pick is None else pick).astype(np.int32))
+    me.attributes.new('giro', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', e[keep].ravel()); me.attributes.new('misura', 'FLOAT', 'POINT').data.foreach_set('value', np.broadcast_to(scale, n)[keep].astype(np.float32))
+    me.attributes.new('scelta', 'INT', 'POINT').data.foreach_set('value', (r.integers(0, len(objects), n) if pick is None else pick)[keep].astype(np.int32))
     o = link(bpy.data.objects.new(name, me)); g = bpy.data.node_groups.new(name, 'GeometryNodeTree'); g.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry'); g.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
     N = lambda k: g.nodes.new(k); i, u, inst, ci = N('NodeGroupInput'), N('NodeGroupOutput'), N('GeometryNodeInstanceOnPoints'), N('GeometryNodeCollectionInfo')
     ci.inputs[0].default_value = col; ci.inputs['Separate Children'].default_value = True; ci.inputs['Reset Children'].default_value = True
@@ -201,7 +219,7 @@ def camera(road, fps, kmh, eye=1.75, fov=62, start=0.0, aside=0.3):
     c = bpy.data.cameras.new('occhi'); c.angle = math.radians(fov); c.clip_end = 30000; c.clip_start = 0.05; o = link(bpy.data.objects.new('occhi', c)); bpy.context.scene.camera = o; o.rotation_mode = 'QUATERNION'
     from mathutils import Vector
     def place(frame):
-        t = start + frame / fps * kmh / 3.6; x, y, z, _ = road.at(t, 0.55); ax, ay, az, _ = road.at(np.linspace(t + 10, t + 34, 9), aside); beat = t * 2 * math.pi / 5.2
+        t = start + frame / fps * kmh / 3.6; x, y, z, _ = road.at(t, 0.55); ax, ay, az, _ = road.at(np.linspace(t + 10, t + 34, 9), aside); step = road.L / round(road.L / 5.2) if hasattr(road, 'L') else 5.2; beat = t * 2 * math.pi / step
         p = Vector((float(x), float(y), float(z) + eye + 0.012 * math.sin(beat * 2))); q = Vector((float(ax.mean()), float(ay.mean()), float(az.mean()) + eye * 0.62)); o.location = p; o.rotation_quaternion = (q - p).to_track_quat('-Z', 'Y')
         for d in ('location', 'rotation_quaternion'): o.keyframe_insert(d, frame=frame)
     return place
