@@ -63,13 +63,12 @@ def build(ris, quality=1.0, window=(0, LENGTH)):
     # ---- muri a secco: due lungo la strada, uno per ogni terrazza
     wall = Mat('muro'); q = wall.new('UVMap').outputs[0]; ph = wall.photo(f'{ris}/medieval_blocks_05', wall.scaled(q, 0.8)); moss = wall.ramp(wall.noise(0.8, 6, wall.pos()), 0.56, 0.75); wm = wall.finish(wall.mix(wall.math('MULTIPLY', moss, 0.45), wall.mix(1.0, ph['diff'], (0.50, 0.55, 0.60), 'MULTIPLY'), (0.10, 0.12, 0.05)), 0.92, ph['disp'], 0.09, 1.0)
     inside = lambda t, m=0: np.any([(t > a - m) & (t < b + m) for a, b in VILLAGES], 0)
-    def masonry(name, prof, t): o = strip(name, road, t, prof, wm, flip=True); co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', co); co = co.reshape(-1, 3); co += np.stack([fbm(co[:, 0] * 2.7 + co[:, 2] * 3, co[:, 1] * 2.7 + co[:, 2] * 2, 3, 40 + i) for i in range(3)], -1) * 0.035; o.data.vertices.foreach_set('co', co.ravel()); return o
     low = [(3.62, -0.4)] + [(3.64 + 0.01 * i, 0.06 * i) for i in range(8)] + [(3.72, 0.47), (3.90, 0.49), (4.04, 0.45)] + [(4.10, 0.3 - 0.3 * i) for i in range(14)]; tall = [(4.18, 0.9), (4.15, 1.46), (3.95, 1.48)] + [(3.62 + 0.02 * i, -0.2 + 0.16 * i) for i in range(10, -1, -1)]; tall = tall[::-1]
     fine = np.arange(0, LENGTH + 0.1, 0.2)
-    for sd in (-1, 1): # muro alto verso monte, parapetto verso il lago; i due si danno il cambio nei tornanti
-        up = side_lean(fine, sd) > 0.055; edges = np.concatenate([[0], np.flatnonzero(np.diff(up.astype(int))) + 1, [len(fine) - 1]])
-        for a, b in zip(edges[:-1], edges[1:]):
-            if b - a > 10: prof = tall if up[(a + b) // 2] else low; masonry('contromuro' if prof is tall else 'parapetto', prof if sd > 0 else [(-q, z) for q, z in prof], fine[a:b + 1])
+    for sd in (-1, 1): # muro alto verso monte, parapetto verso il lago; nei tornanti uno diventa l'altro
+        up = np.convolve(np.pad((side_lean(fine, sd) > 0.055).astype(float), 40, 'wrap'), np.hanning(81) / np.hanning(81).sum(), 'valid')[:, None]; even = lambda p: (lambda p, d: np.stack([np.interp(np.linspace(0, d[-1], 26), d, p[:, i]) for i in (0, 1)], 1))(np.array(p), np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(p), axis=0).T))]))
+        a, b = even(low), even(tall); off, hh = (a[None, :, i] * (1 - up) + b[None, :, i] * up for i in (0, 1)); X, Y, Z, _ = road.at(fine[:, None], sd * off); d = np.concatenate([np.zeros((len(fine), 1)), np.cumsum(np.hypot(np.diff(off, axis=1), np.diff(hh, axis=1)), 1)], 1); Z = Z + hh
+        X, Y, Z = (q + fbm(X * 2.7 + Z * 3, Y * 2.7 + Z * 2, 3, 40 + i) * 0.035 for i, q in enumerate((X, Y, Z))); grid('muri della strada', X, Y, Z, wm, (d, np.broadcast_to(fine[:, None], X.shape)), flip=True)
     tv = np.linspace(0, LENGTH, LENGTH + 1)
     for sd in (-1, 1):
         for k in range(18 if sd > 0 else int((INSIDE - FIRST) / STEP) + 1):
