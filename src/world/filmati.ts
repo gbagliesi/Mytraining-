@@ -1,4 +1,6 @@
 import type { MachineKind } from '../core/types';
+import type { Tour } from '../core/tour';
+import ways from './percorsi.json';
 import people from './persone.json';
 import { SCENES, type SceneId } from './scenes';
 /** Filmed scenes, made by tools/assets/filma.mjs. The road was filmed at this speed, the instructor at these rhythms: the player goes faster or slower from there. */
@@ -27,3 +29,14 @@ export function cutout(scene: SceneId, kind: MachineKind, who: string, small: bo
 /** Where the athlete and the instructor fall on the picture, every half second of the film: x and y of each, as fractions (tools/filmati/tracce.py, filma.mjs tracce). */
 export interface Track { focal: number; far: [number, number]; every: number; spots: [number, number, number, number][] }
 export const trackOf = (scene: SceneId) => `./filmati/${scene}.json`;
+
+/** The road of a scene that exists only as a film, for the map (written by tools/filmati/tracce.py). One lap is one run of the film. */
+export function filmedTour(scene: SceneId): Tour | undefined {
+  const w = (ways as Record<string, { metres: number; plan: number[][]; heights: number[] }>)[scene];
+  return w && { metres: w.metres, loop: false, plan: w.plan.map(([x, z]) => ({ x, z })), profile: w.heights.map((e, i) => ({ d: (i / (w.heights.length - 1)) * w.metres, e })) };
+}
+/** A film drifts from the metres counted by the machine, and the map would then show another bend. This is how much faster or slower to run it to get back, gently. */
+export function catchUp(metres: number, seconds: number, lap: number) {
+  let gap = (metres - (seconds * ROAD_KMH) / 3.6) % lap; if (gap > lap / 2) gap -= lap; else if (gap < -lap / 2) gap += lap;
+  return Math.abs(gap) < 6 ? 1 : 1 + Math.max(-0.2, Math.min(0.2, gap / 60));
+}

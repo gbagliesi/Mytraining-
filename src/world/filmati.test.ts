@@ -1,10 +1,25 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { cutout, trackOf, type Track } from './filmati';
+import { SCENES, isLive } from './scenes';
+import { catchUp, cutout, filmedTour, trackOf, type Track } from './filmati';
 
 const file = (url: string) => url.replace('./', 'public/');
 const roads = ['costa', 'alpi', 'sardegna', 'dolomiti', 'lemano'] as const;
 
+describe('mappa dei percorsi filmati', () => {
+  it('ogni scena che esiste solo in filmato ha il suo percorso, lungo quanto il filmato', () => {
+    for (const { id } of SCENES.filter((s) => s.id !== 'studio' && !isLive(s.id))) {
+      const t = filmedTour(id)!, track = JSON.parse(readFileSync(file(trackOf(id)), 'utf8')) as Track; expect(t, id).toBeDefined();
+      expect(Math.abs(t.metres - (track.spots.length - 1) * track.every * (14 / 3.6))).toBeLessThan(3);
+      const walked = t.plan!.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - t.plan![i].x, p.z - t.plan![i].z), 0); expect(Math.abs(walked / t.metres - 1)).toBeLessThan(0.02);
+      expect(t.profile.at(-1)!.d).toBeCloseTo(t.metres);
+    }
+  });
+  it('il filmato recupera i metri dell\'attrezzo per la via più breve', () => {
+    expect(catchUp(100, 100 / (14 / 3.6), 476)).toBe(1); expect(catchUp(130, 100 / (14 / 3.6), 476)).toBeCloseTo(1.2); expect(catchUp(80, 100 / (14 / 3.6), 476)).toBeCloseTo(0.8);
+    expect(catchUp(476 * 3 + 5, 470 / (14 / 3.6), 476)).toBeCloseTo(1 + 11 / 60);
+  });
+});
 describe('persone nella strada filmata', () => {
   it('ogni strada ha la traccia di avatar e istruttore, dentro l\'immagine', () => {
     for (const scene of roads) {

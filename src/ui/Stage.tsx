@@ -4,6 +4,7 @@ import { FilmedScene } from './FilmedScene';
 import type { Tour } from '../core/tour';
 import type { Engine } from '../app/engine';
 import type { Profile, MachineKind } from '../core/types';
+import { filmedTour } from '../world/filmati';
 import { isLive, type SceneId } from '../world/scenes';
 import type { View } from '../world/views';
 import type { World as WorldType } from '../world/world';
@@ -43,10 +44,11 @@ export function Stage({ scene, kind, view, profile, place, titled, active, onFai
     return () => { dead = true; };
   }, [world, open, scene, kind, profile.avatar, profile.coach]);
   useEffect(() => { // the map of the route does not need the 3D scene
-    if (!still || !active || place !== 'pieno' || !isLive(scene)) return; let dead = false;
+    if (!still || !active || place !== 'pieno' || scene === 'studio') return; let dead = false;
+    if (!isLive(scene)) { stage.tour = filmedTour(scene); return () => { stage.tour = undefined; }; }
     void Promise.all([import('../world/route'), import('../world/scenes')]).then(([{ Route }, { OUTDOOR }]) => { if (!dead) stage.tour = new Route(OUTDOOR[scene]).tour(); }).catch(() => undefined);
     return () => { dead = true; stage.tour = undefined; };
   }, [still, active, place, scene]);
   useEffect(() => { world?.setView(view); if (world) world.lift = titled ? 0.13 : 0; }, [world, view, titled]);
-  return <div className={`stage stage-${place}`} data-ready={(still || (ready && open)) || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}>{mode === 'filmata' && active && !titled && <FilmedScene scene={scene} kind={kind} avatar={profile.avatar} coach={profile.coach} view={view} boxed={place === 'riquadro'} state={() => stage.engine?.world} onFail={onFail} />}{!still && <canvas key={`${profile.quality}-${lost}`} ref={canvas} />}{!ready && open && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
+  return <div className={`stage stage-${place}`} data-ready={(still || (ready && open)) || undefined} aria-hidden="true" style={{ backgroundImage: `url(./scene/${scene}.webp)` }}>{mode === 'filmata' && active && !titled && <FilmedScene scene={scene} kind={kind} avatar={profile.avatar} coach={profile.coach} view={view} boxed={place === 'riquadro'} state={() => stage.engine?.world} metres={() => stage.engine?.roadM} onFail={onFail} />}{!still && <canvas key={`${profile.quality}-${lost}`} ref={canvas} />}{!ready && open && <div className="loading"><i style={{ transform: `scaleX(${0.06 + part * 0.94})` }} /></div>}</div>;
 }

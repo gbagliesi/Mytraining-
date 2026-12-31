@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { MachineKind } from '../core/types';
 import { FilmedRiders } from './FilmedRiders';
 import type { View } from '../world/views';
-import { coachSheets, cutout, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
+import { catchUp, coachSheets, cutout, filmedTour, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
 import { isTv } from '../app/tv';
 import type { SceneId } from '../world/scenes';
 
@@ -15,14 +15,14 @@ function pace(v: HTMLVideoElement | null, rate: number) {
 }
 
 /** The scene as a film, for televisions and for whoever prefers it: a road that runs at the athlete's speed, and the instructor who keeps the athlete's rhythm. */
-export function FilmedScene({ scene, kind, avatar, coach, view, boxed, state, onFail }: { scene: SceneId; kind: MachineKind; avatar: string; coach: string; view: View; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; onFail(m: string): void }) {
+export function FilmedScene({ scene, kind, avatar, coach, view, boxed, state, metres, onFail }: { scene: SceneId; kind: MachineKind; avatar: string; coach: string; view: View; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; metres(): number | undefined; onFail(m: string): void }) {
   const road = useRef<HTMLVideoElement>(null), person = useRef<HTMLCanvasElement>(null), url = boxed || kind === 'rower' ? undefined : roadFilm(scene), [bad, setBad] = useState<string[]>([]), [seen, setSeen] = useState(false), sheets = coachSheets(kind, coach, isTv), sheet = sheets.urls[0], { width, height } = sheets;
   const playing = !!url && !bad.includes(url), full = boxed || kind === 'rower' || scene === 'studio' || view === 'istruttore', riding = playing && !full && view !== 'soggettiva' && !!cutout(scene, kind, coach, isTv) && !!cutout(scene, kind, avatar, isTv);
   /** The still picture takes over, and the screen says why: a television has no console to look at. */
   const giveUp = (why: string) => { if (!url) return; setBad((l) => [...l, url]); onFail(`Il filmato della strada non parte su questo dispositivo (${why}). Resta l'immagine ferma.`); };
   useEffect(() => {
     let speed = 0, stuck = 0, at = -1;
-    const t = setInterval(() => { speed += ((state()?.speedKmh ?? 0) - speed) * 0.5; const v = road.current, rate = speed / ROAD_KMH; pace(v, rate);
+    const t = setInterval(() => { speed += ((state()?.speedKmh ?? 0) - speed) * 0.5; const v = road.current, rate = speed / ROAD_KMH, lap = filmedTour(scene)?.metres, done = metres(); pace(v, lap && v && done !== undefined ? rate * catchUp(done, v.currentTime, lap) : rate);
       if (!v || rate < 0.08 || document.hidden || v.currentTime !== at) { stuck = 0; at = v?.currentTime ?? -1; } else if (++stuck === 50) giveUp(`fermo, stato ${v.readyState}, rete ${v.networkState}`); }, 400);
     return () => clearInterval(t);
   }, [kind, url]); // eslint-disable-line react-hooks/exhaustive-deps

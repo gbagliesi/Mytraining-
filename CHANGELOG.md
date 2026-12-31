@@ -1,5 +1,9 @@
 # Novità
 
+## 0.5.1 (31 dicembre 2026)
+
+- Sardegna: durante l'allenamento si vede la mappa del percorso, col punto raggiunto e le quote. Il filmato resta allineato ai metri percorsi.
+
 ## 0.5.0 (31 dicembre 2026)
 
 - Nuovo percorso Sardegna: due minuti di strada sul mare davanti a Tavolara, in Full HD, con te e l'istruttore in scena. Poi si ripete sfumando.
