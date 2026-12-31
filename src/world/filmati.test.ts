@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { readPlaylist } from './giro';
 import { SCENES, isLive } from './scenes';
-import { catchUp, cutout, filmedTour, trackOf, type Track } from './filmati';
+import { catchUp, cutout, filmedTour, lightFor, trackOf, type Track } from './filmati';
 
 const file = (url: string) => url.replace('./', 'public/');
 const roads = ['costa', 'alpi', 'sardegna', 'dolomiti', 'lemano'] as const;
@@ -20,6 +21,17 @@ describe('mappa dei percorsi filmati', () => {
     expect(catchUp(476 * 3 + 5, 470 / (14 / 3.6), 476)).toBeCloseTo(1 + 11 / 60);
   });
 });
+describe('anelli filmati', () => {
+  it('legge l\'elenco dei pezzi', () => {
+    const l = readPlaylist('#EXTM3U\n#EXT-X-MAP:URI="inizio.mp4"\n#EXTINF:8.000000,\np000.m4s\n#EXTINF:2.500000,\np001.m4s\n#EXT-X-ENDLIST\n', './filmati/x/giro.m3u8');
+    expect(l).toMatchObject({ head: './filmati/x/inizio.mp4', seconds: 10.5, pieces: [{ url: './filmati/x/p000.m4s', start: 0 }, { url: './filmati/x/p001.m4s', start: 8, seconds: 2.5 }] });
+    expect(() => readPlaylist('<html>', './x')).toThrow();
+  });
+  it('sceglie la luce più vicina al sole e non sfarfalla', () => {
+    expect([0, 70, 130, 175, 240, 300, 350].map((s) => lightFor(s))).toEqual(['fronte', 'obliquo', 'lato', 'dietro', 'lato*', 'obliquo*', 'fronte']);
+    expect(lightFor(94, 'obliquo')).toBe('obliquo'); expect(lightFor(94, 'lato')).toBe('lato'); expect(lightFor(110, 'obliquo')).toBe('lato');
+  });
+});
 describe('persone nella strada filmata', () => {
   it('ogni strada ha la traccia di avatar e istruttore, dentro l\'immagine', () => {
     for (const scene of roads) {
@@ -29,9 +41,9 @@ describe('persone nella strada filmata', () => {
     }
   });
   it('ogni persona ha il suo foglio per ogni macchina e luce, anche per la TV', () => {
-    for (const scene of roads) for (const kind of ['bike', 'elliptical', 'treadmill'] as const) for (const who of ['atleta_m', 'atleta_f', 'giulia', 'marco']) for (const small of [false, true]) {
-      const c = cutout(scene, kind, who, small); expect(c, `${who} ${kind} ${scene}`).toBeDefined(); expect(existsSync(file(c!.url)), c!.url).toBe(true);
+    for (const light of ['fronte', 'obliquo', 'obliquo*', 'lato', 'lato*', 'dietro']) for (const kind of ['bike', 'elliptical', 'treadmill'] as const) for (const who of ['atleta_m', 'atleta_f', 'giulia', 'marco']) for (const small of [false, true]) {
+      const c = cutout(light, kind, who, small); expect(c, `${who} ${kind} ${light}`).toBeDefined(); expect(existsSync(file(c!.url)), c!.url).toBe(true);
     }
-    expect(cutout('costa', 'rower', 'marco', false)).toBeUndefined();
+    expect(cutout('lato', 'rower', 'marco', false)).toBeUndefined();
   });
 });

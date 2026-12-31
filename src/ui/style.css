@@ -243,3 +243,4 @@ input:not([type=range]) { width: 100%; min-height: 48px; margin-top: 6px; paddin
 .stage canvas.film-rider { position: absolute; left: 0; top: 0; width: auto; height: auto; transform-origin: 0 0; opacity: 0; transition: none; pointer-events: none; will-change: transform; }
 .stage canvas.film-full { position: absolute; left: 0; top: 0; object-position: 50% 0; }
 @media (max-width: 860px) and (orientation: portrait) { .stage canvas.film-full { top: calc(74px + var(--sat)); height: 50%; box-shadow: 0 0 0 100vmax #17191b; } }
+.film-people { position: absolute; inset: 0; pointer-events: none; }

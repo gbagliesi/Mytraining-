@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MachineKind } from '../core/types';
 import { FilmedRiders } from './FilmedRiders';
+import { playLaps } from '../world/giro';
 import type { View } from '../world/views';
 import { catchUp, coachSheets, cutout, filmedTour, ROAD_KMH, roadFilm, SHEET, turnsPerSecond } from '../world/filmati';
 import { isTv } from '../app/tv';
@@ -17,9 +18,11 @@ function pace(v: HTMLVideoElement | null, rate: number) {
 /** The scene as a film, for televisions and for whoever prefers it: a road that runs at the athlete's speed, and the instructor who keeps the athlete's rhythm. */
 export function FilmedScene({ scene, kind, avatar, coach, view, boxed, state, metres, onFail }: { scene: SceneId; kind: MachineKind; avatar: string; coach: string; view: View; boxed: boolean; state(): { speedKmh: number; cadence: number } | undefined; metres(): number | undefined; onFail(m: string): void }) {
   const road = useRef<HTMLVideoElement>(null), person = useRef<HTMLCanvasElement>(null), url = boxed || kind === 'rower' ? undefined : roadFilm(scene), [bad, setBad] = useState<string[]>([]), [seen, setSeen] = useState(false), sheets = coachSheets(kind, coach, isTv), sheet = sheets.urls[0], { width, height } = sheets;
-  const playing = !!url && !bad.includes(url), full = boxed || kind === 'rower' || scene === 'studio' || view === 'istruttore', riding = playing && !full && view !== 'soggettiva' && !!cutout(scene, kind, coach, isTv) && !!cutout(scene, kind, avatar, isTv);
+  const playing = !!url && !bad.includes(url), full = boxed || kind === 'rower' || scene === 'studio' || view === 'istruttore', riding = playing && !full && view !== 'soggettiva' && !!cutout('lato', kind, coach, isTv) && !!cutout('lato', kind, avatar, isTv);
   /** The still picture takes over, and the screen says why: a television has no console to look at. */
   const giveUp = (why: string) => { if (!url) return; setBad((l) => [...l, url]); onFail(`Il filmato della strada non parte su questo dispositivo (${why}). Resta l'immagine ferma.`); };
+  const pieces = !!url?.endsWith('.m3u8');
+  useEffect(() => { const v = road.current; if (playing && pieces && v) return playLaps(v, url!, giveUp); }, [playing, url]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let speed = 0, stuck = 0, at = -1;
     const t = setInterval(() => { speed += ((state()?.speedKmh ?? 0) - speed) * 0.5; const v = road.current, rate = speed / ROAD_KMH, lap = filmedTour(scene)?.metres, done = metres(); pace(v, lap && v && done !== undefined ? rate * catchUp(done, v.currentTime, lap) : rate);
@@ -42,7 +45,7 @@ export function FilmedScene({ scene, kind, avatar, coach, view, boxed, state, me
     return () => { cancelAnimationFrame(raf); retry.forEach(clearTimeout); for (const img of imgs) img.onload = img.onerror = null; };
   }, [sheet, riding]); // eslint-disable-line react-hooks/exhaustive-deps
   return <>
-    {playing && <video key={url} ref={road} className="film-road" style={{ visibility: full ? 'hidden' : undefined }} src={url} loop muted playsInline preload="auto" disablePictureInPicture onError={(e) => giveUp(`errore ${e.currentTarget.error?.code ?? 0} ${(e.currentTarget.error?.message ?? '').slice(0, 60)}`.trim())} />}
+    {playing && <video key={url} ref={road} className="film-road" data-pezzi={pieces || undefined} style={{ visibility: full ? 'hidden' : undefined }} src={pieces ? undefined : url} loop={!pieces} muted playsInline preload="auto" disablePictureInPicture onError={(e) => giveUp(`errore ${e.currentTarget.error?.code ?? 0} ${(e.currentTarget.error?.message ?? '').slice(0, 60)}`.trim())} />}
     {riding && <FilmedRiders scene={scene} kind={kind} avatar={avatar} coach={coach} video={() => road.current} cadence={() => state()?.cadence ?? 0} />}
     {!riding && <canvas key={sheet} ref={person} className={full ? `film-road${boxed ? '' : ' film-full'}` : 'film-coach'} width={width} height={height} hidden={!seen} />}
   </>;
