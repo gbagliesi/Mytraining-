@@ -1,5 +1,9 @@
 # Novità
 
+## 0.6.0 (1 gennaio 2027)
+
+- Nuovo percorso Dolomiti: due minuti e mezzo fra paesini, masi e prati in Val di Funes, con le Odle sullo sfondo, in Full HD e con te e l'istruttore in scena. Poi si ripete sfumando.
+
 ## 0.5.5 (31 dicembre 2026)
 
 - Gli obiettivi di potenza seguono la cyclette vera di casa, che calcola i watt in proporzione al ritmo.
