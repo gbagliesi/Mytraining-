@@ -265,5 +265,6 @@ Filmati dei percorsi
 Piante, rocce, cieli e materiali: Poly Haven (https://polyhaven.com), CC0.
 Rilievi: Terrain Tiles (https://registry.opendata.aws/terrain-tiles/), Mapzen e altri.
 Foto aeree delle Dolomiti: Provincia autonoma di Bolzano - Alto Adige, ortofoto 2023, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/deed.it), modificate.
+Foto aeree del lago Lemano: SWISSIMAGE, © swisstopo (https://www.swisstopo.admin.ch), modificate.
 Produced using Copernicus data and information funded by the European Union - EU-DEM layers.
 SRTM: data courtesy of the U.S. Geological Survey. ETOPO1: DOC/NOAA/NESDIS/NCEI.

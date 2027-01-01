@@ -1,5 +1,9 @@
 # Novità
 
+## 0.7.0 (1 gennaio 2027)
+
+- Nuovo percorso Lago Lemano: due minuti e mezzo fra i vigneti a terrazze del Lavaux, con il lago e le Alpi a destra, in Full HD e con te e l'istruttore in scena. Poi si ripete sfumando.
+
 ## 0.6.0 (1 gennaio 2027)
 
 - Nuovo percorso Dolomiti: due minuti e mezzo fra paesini, masi e prati in Val di Funes, con le Odle sullo sfondo, in Full HD e con te e l'istruttore in scena. Poi si ripete sfumando.

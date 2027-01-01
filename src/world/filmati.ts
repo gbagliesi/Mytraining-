@@ -6,7 +6,7 @@ import { SCENES, type SceneId } from './scenes';
 /** Filmed scenes, made by tools/assets/filma.mjs. The road was filmed at this speed, the instructor at these rhythms: the player goes faster or slower from there. */
 export const ROAD_KMH = 14, RHYTHM: Record<MachineKind, number> = { bike: 80, elliptical: 120, treadmill: 162, rower: 24 };
 /** The roads already filmed. The 3D scenes not listed keep their still picture; the film-only ones stay hidden until their film is here. */
-const FILMED: SceneId[] = ['costa', 'alpi', 'sardegna', 'dolomiti'];
+const FILMED: SceneId[] = ['costa', 'alpi', 'sardegna', 'dolomiti', 'lemano'];
 /** What the athlete can choose. */
 export const PLACES = SCENES.filter((s) => s.id === 'studio' || FILMED.includes(s.id));
 /** The scenes whose road is a ring, filmed whole and cut into pieces. */
