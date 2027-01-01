@@ -62,6 +62,15 @@ def build(ris, quality=1.0, window=(0, LENGTH)):
     beam = [(-3.62, 0.44), (-3.55, 0.47), (-3.54, 0.51), (-3.61, 0.565), (-3.62, 0.60), (-3.61, 0.635), (-3.54, 0.69), (-3.55, 0.73), (-3.62, 0.76)]; strip('guardrail', road, np.arange(1235 * U, 1661 * U, 0.5), beam, zinc, flip=True); bpy.context.object
     bpy.ops.mesh.primitive_cube_add(size=1); post = bpy.context.object; post.scale = (0.09, 0.05, 1.3); bpy.ops.object.transform_apply(scale=True); post.data.materials.append(zinc); bpy.context.scene.collection.objects.unlink(post); tp = np.arange(1236 * U, 1660 * U, 3.0); x, y, z, hd = road.at(tp, -3.70); scatter('paletti', [post], x, y, z + 0.1, 1.0, rot=-hd)
     # ---- piante e sassi
+    def blocks(objs, m, tilt, seed, k, X, Y, Z, sc, t, half=3.0, high=3.0):
+        """Chi sporge sulla strada sotto i tre metri: massi grandi e rami bassi. Ripete i sorteggi di `scatter` per sapere modello e giro di ognuno."""
+        r = np.random.default_rng(seed); yaw = r.random(m) * 6.283; r.normal(0, tilt, (m, 2)); pick = r.integers(0, len(objs), m); bad = np.zeros(len(k), bool); ground = road.at(t, 0 * t)[2]; side = np.abs(road.near(X, Y)[1])
+        for i, o in enumerate(objs):
+            v = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get('co', v); v = v.reshape(-1, 3)[::1 + len(o.data.vertices) // 5000]; far = np.hypot(v[:, 0], v[:, 1]).max()
+            for j in np.flatnonzero((pick[k] == i) & (side < half + far * sc)):
+                w = v[(Z[j] + v[:, 2] * sc[j] < ground[j] + high) & (Z[j] + v[:, 2] * sc[j] > ground[j] - 0.1)] * sc[j]; c, e = np.cos(yaw[k[j]]), np.sin(yaw[k[j]])
+                if len(w): bad[j] = np.abs(road.near(X[j] + c * w[:, 0] - e * w[:, 1], Y[j] + e * w[:, 0] + c * w[:, 1])[1]).min() < half
+        return bad
     def put(name, objs, n, lo, hi, side, size, power=1.0, keep=None, sink=0.03, tilt=0.06, seed=1, above=1.6, ahead=None, dens=None):
         """`ahead`: fin dove si mettono, in metri davanti; `dens(t)`: quante ne restano, da 0 a 1, tratto per tratto."""
         r = np.random.default_rng(1000 + seed); m = int(n * quality * LENGTH / 728); t = r.uniform(0, LENGTH, m); s = (lo + (hi - lo) * r.random(m) ** power) * side; sc = r.uniform(*size, m); jit = r.normal(0, 0.18, m); ok = r.random(m) < (1 if dens is None else dens(t))
@@ -72,7 +81,9 @@ def build(ris, quality=1.0, window=(0, LENGTH)):
         Z = height(X, Y, t[k], s[k]); good = Z > above; e = np.maximum(0.6, 0.35 * size[1])
         if len(k) < 60000 and len(k):
             zs = np.stack([height(X + e * p, Y + e * q, *road.near(X + e * p, Y + e * q)) for p, q in ((1, 0), (-1, 0), (0, 1), (0, -1))]); good &= (zs.max(0) - zs.min(0)) / (2 * e) < 1.0; Z = np.minimum(Z, zs.mean(0) if size[1] < 3 else zs.min(0))
-        k, X, Y, Z = k[good], X[good], Y[good], Z[good]; on = np.zeros(m, bool); on[k] = True; x[k], y[k], z[k] = X, Y, Z - sink * sc[k]; scatter(name, objs, x, y, z, sc, tilt=tilt, seed=seed, keep=on)
+        k, X, Y, Z = k[good], X[good], Y[good], Z[good]; Z = Z - sink * sc[k]
+        if name.startswith(('alberi', 'bosco', 'graniti')) and len(k): q = ~blocks(objs, m, tilt, seed, k, X, Y, Z, sc[k], t[k]); k, X, Y, Z = k[q], X[q], Y[q], Z[q]
+        on = np.zeros(m, bool); on[k] = True; x[k], y[k], z[k] = X, Y, Z; scatter(name, objs, x, y, z, sc, tilt=tilt, seed=seed, keep=on)
     M = lambda a, names, hue=None: models(ris, a, names, hue); patch = lambda k, lo, sd: (lambda x, y: fbm(x / k, y / k, 3, sd) - lo); dune = lambda t: 1 - 0.72 * beach(t); bare = lambda t: 1 - 0.95 * beach(t)
     lent = M('searsia_lucida', [f'searsia_lucida_{k}_LOD1' for k in 'abc'], (0.5, 0.85, 0.75)); big = M('searsia_burchellii', [f'searsia_burchellii_{k}_LOD2' for k in ('large', 'medium', 'small')], (0.5, 0.8, 0.8)); roo = M('wild_rooibos_bush', ['wild_rooibos_bush_a_LOD1', 'wild_rooibos_bush_b_LOD1'], (0.49, 0.75, 0.9))
     sh = M('shrub_01', [f'shrub_01_{k}_LOD1' for k in 'abc'], (0.49, 0.8, 0.9)); trees = M('island_tree_01', ['island_tree_01_LOD1'], (0.5, 0.8, 0.85)) + M('island_tree_02', ['island_tree_02_LOD1'], (0.5, 0.8, 0.85)) + M('island_tree_03', ['island_tree_03_LOD1'], (0.5, 0.8, 0.85))
